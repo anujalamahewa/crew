@@ -102,6 +102,23 @@ Committing `enabledPlugins` doesn't install the plugin: each machine still runs 
 
 Also say in the project's `CLAUDE.md` that the `crew:*` agents come from this plugin, so Claude asks for the install instead of recreating them.
 
+## Commit identity hooks
+
+My personal repos must commit and push only as my personal GitHub user, never with the work email that's this machine's global git default. [`githooks/`](githooks/) holds two git hooks that enforce it:
+
+- **pre-commit** stops a commit whose author or committer isn't my personal noreply email.
+- **pre-push** stops a push to a repo that isn't mine, an HTTPS remote that isn't pinned to my account (`https://anujalamahewa@github.com/...`), or any new commit by someone else.
+
+Each stop explains the fix. To go ahead anyway, confirm it for one command: `ALLOW_OTHER_IDENTITY=1 git commit ...` or `ALLOW_OTHER_IDENTITY=1 git push ...`. Claude is told to ask before doing that.
+
+Install into a repo (copies the hooks into `.git/hooks/`, sets the repo's `user.name` and `user.email`, and pins `origin` to my account):
+
+```sh
+sh githooks/install.sh /path/to/repo
+```
+
+Hooks live in `.git/`, which git doesn't copy, so run it again after a fresh clone. The name, email and GitHub user are in [`githooks/identity.sh`](githooks/identity.sh).
+
 ## Develop
 
 ```

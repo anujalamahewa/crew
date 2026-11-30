@@ -1,0 +1,19 @@
+#!/bin/sh
+# Stops a commit unless it's authored and committed as the personal GitHub user.
+. "$(dirname "$0")/identity.sh"
+HOOK_VERB=commit
+confirmed && exit 0
+
+author=$(git var GIT_AUTHOR_IDENT | email_of)
+committer=$(git var GIT_COMMITTER_IDENT | email_of)
+
+if [ "$author" != "$EXPECTED_EMAIL" ] || [ "$committer" != "$EXPECTED_EMAIL" ]; then
+  stop "this repo commits only as $EXPECTED_EMAIL." \
+    "This commit would be authored by: $author" \
+    "                and committed by: $committer" \
+    "" \
+    "Fix it for this repo:" \
+    "  git config user.name \"$EXPECTED_NAME\"" \
+    "  git config user.email \"$EXPECTED_EMAIL\""
+fi
+exit 0

@@ -1,0 +1,50 @@
+#!/bin/sh
+# Stops a push unless it goes to the personal GitHub user's repos, through
+# that account, and every new commit in it is by the personal GitHub user.
+. "$(dirname "$0")/identity.sh"
+HOOK_VERB=push
+confirmed && exit 0
+
+remote="$1"
+url="$2"
+zero=0000000000000000000000000000000000000000
+
+case "$url" in
+  *github.com*)
+    case "$url" in
+      *github.com[:/]"$EXPECTED_GITHUB_USER"/*) ;;
+      *) stop "pushes go only to $EXPECTED_GITHUB_USER's repos." "Remote '$remote' is $url" ;;
+    esac
+    case "$url" in
+      https://*)
+        case "$url" in
+          https://"$EXPECTED_GITHUB_USER"@github.com/*) ;;
+          *) stop "this push might use another GitHub account." \
+               "Remote '$remote' is $url" \
+               "Pin it to $EXPECTED_GITHUB_USER:" \
+               "  git remote set-url $remote https://$EXPECTED_GITHUB_USER@github.com/${url#https://*github.com/}" ;;
+        esac ;;
+    esac ;;
+esac
+
+bad=""
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # deleting a branch
+  if [ "$remote_sha" = "$zero" ]; then
+    range="$local_sha --not --remotes=$remote"
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  # shellcheck disable=SC2086
+  found=$(git log --format='%h  %ae / %ce  %s' $range | grep -Fv "  $EXPECTED_EMAIL / $EXPECTED_EMAIL  ")
+  [ -n "$found" ] && bad="$bad$found
+"
+done
+
+if [ -n "$bad" ]; then
+  stop "these commits aren't all by $EXPECTED_EMAIL (author / committer):" \
+    "$(printf '%s' "$bad" | sed 's/^/  /')" \
+    "Fix the last commit: git commit --amend --no-edit --reset-author" \
+    "Fix older ones: git rebase -r <base> --exec 'git commit --amend --no-edit --reset-author'"
+fi
+exit 0
