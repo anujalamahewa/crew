@@ -3,7 +3,8 @@
 // templates, copied unchanged: change behaviour for this project here.
 // This is crew's starting point: copy it to e2e/project.ts and fill it in.
 
-import { devices, type Page, type Project } from "@playwright/test";
+import type { Page, Project } from "@playwright/test";
+import { DESKTOP, IPAD, PHONE, PHONE_LANDSCAPE } from "./devices";
 import type { Popup, Server } from "./types";
 
 /** Port of the local test server (wrangler pages dev on out/). */
@@ -16,18 +17,18 @@ export const PORT = 8790;
  * and buttons must fit in 352px of height); pages just reflow wider.
  */
 export const DEVICES: Project[] = [
-  { name: "mobile", use: { ...devices["iPhone 17"] } },
+  { name: "mobile", use: { ...PHONE } },
   {
     name: "mobile-landscape",
-    use: { ...devices["iPhone 17 landscape"] },
+    use: { ...PHONE_LANDSCAPE },
     testMatch: "popups.spec.mts",
   },
   {
     name: "mobile-dark",
-    use: { ...devices["iPhone 17"], colorScheme: "dark" },
+    use: { ...PHONE, colorScheme: "dark" },
   },
-  { name: "tablet", use: { ...devices["iPad Pro 11"] } },
-  { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+  { name: "tablet", use: { ...IPAD } },
+  { name: "desktop", use: { ...DESKTOP } },
 ];
 
 /**

@@ -80,6 +80,20 @@ The agents and skill are generic. Each project keeps its own details:
 
 A project agent with the same name as a crew agent is a separate agent (`build` vs `crew:build`), so remove the project's copy when switching to the plugin.
 
+### Local test ports
+
+The projects on my machine share ports 8790–8795, each with its own, so their test servers can run at the same time. They're the ports the Google Maps browser key and playground's Google sign-in client allow (exact `http://127.0.0.1:<port>` redirect URIs, so open those servers at `127.0.0.1`, not `localhost`):
+
+| Port      | Project                                                        |
+| --------- | -------------------------------------------------------------- |
+| 8790      | playground: smoke and e2e server                               |
+| 8791      | playground: the smoke test's fake Telegram, Resend and weather |
+| 8792      | where-is-ashani: e2e server                                    |
+| 8793      | anuja-lamahewa-app: smoke and e2e server on `out/`             |
+| 8794–8795 | spare (exploring with an extra `wrangler pages dev`)           |
+
+A project's `e2e/project.ts` sets its `PORT`. `npm run dev` stays on 3000 and `dev:api` on 8788.
+
 ### Warn when crew isn't installed, or a copied file drifts
 
 Committing `enabledPlugins` doesn't install the plugin: each machine still runs `/plugin install crew@crew-marketplace` once. Copy [`templates/.claude/hooks/check-crew.mjs`](templates/.claude/hooks/check-crew.mjs) to the project's `.claude/hooks/` and add a SessionStart hook to its `.claude/settings.json`. It never blocks the session. It checks `~/.claude/plugins/installed_plugins.json` for `crew@crew-marketplace` and, when it's missing, shows the install command and tells Claude. When it's installed, it compares the project's copies of the templates below with the installed plugin's and lists any that differ, or that are missing from a group the project uses (e2e, `scripts/db/`, `src/styles/`), so a fix made in one project's copy, or a template updated here, shows up at once. `node .claude/hooks/check-crew.mjs --sync` copies crew's versions over them (`npm run update:crew` runs it after updating the plugin). A file the project keeps its own version of on purpose goes under `own` in `.claude/crew-templates.json`, e.g. `{ "own": ["scripts/db/pull.mjs"] }`.
@@ -109,7 +123,7 @@ Shared baselines in [`templates/`](templates/), at the paths they take in a proj
 
 ### Playwright screenshots: [`templates/e2e/`](templates/e2e/) and [`templates/playwright.config.ts`](templates/playwright.config.ts)
 
-Every page, and every popup listed in `POPUPS`, in real browsers (by default iPhone 17 in WebKit, light and dark, the iPhone on its side for popups, iPad Pro 11 and desktop Chrome), each one checked for console errors, failed requests, sideways scrolling, tap targets under 24px (under 44px noted), broken images, and popups or their buttons off screen, then screenshotted. A screenshot replaces the committed `e2e/screenshots/<device>/<page>.png` only when the layout changed (a new size or over 1% of pixels); the old one goes to `e2e-screenshots-previous/` and the change in red to `e2e-screenshots-diff/`, for `crew:screenshots` to compare. Pages are found from `src/app`, so a new page is tested without listing it.
+Every page, and every popup listed in `POPUPS`, in real browsers (by default iPhone 17 in WebKit, light and dark, the iPhone on its side for popups, the most used iPad at 820 × 1180, and a 1080p desktop in Chrome; the profiles are in `e2e/devices.ts`), each one checked for console errors, failed requests, sideways scrolling, tap targets under 24px (under 44px noted), broken images, and popups or their buttons off screen, then screenshotted. A screenshot replaces the committed `e2e/screenshots/<device>/<page>.png` only when the layout changed (a new size or over 1% of pixels); the old one goes to `e2e-screenshots-previous/` and the change in red to `e2e-screenshots-diff/`, for `crew:screenshots` to compare. Pages are found from `src/app`, so a new page is tested without listing it.
 
 Settings: `e2e/project.ts` (port, devices, who to sign in as, the test server's bindings or a server of the project's own, queries and tabs that are screens of their own, live-data screens, a check before each screenshot, the popups). To set up a project:
 
@@ -124,6 +138,15 @@ It assumes a Next.js static export served by `wrangler pages dev` and a `session
 ### Theme: [`templates/src/styles/`](templates/src/styles/)
 
 `_crew-variables.scss` (imported by `globals.scss` after the project's variables, before Bootstrap; every value `!default`) and `_crew-rules.scss` (right after Bootstrap): the shared type scale and tokens, 16px fields, corners, cards, shadows, status colours, soft buttons, `btn-touch`, press and hover feedback, touch-sized switches. The bootstrap skill describes them under "Shared theme"; a project's `.claude/theme.md` lists only what differs.
+
+### Google sign-in: [`templates/src/lib/sign-in/`](templates/src/lib/sign-in/)
+
+The security-critical part of Google sign-in on Pages Functions, so a fix reaches every project at once:
+
+- `session.ts`: the `session` cookie (`base64url({ email, exp })` plus its HMAC-SHA256 under `SESSION_SECRET`, 30 days, `HttpOnly; Secure; SameSite=Lax`), `sessionEmail()` (signature and expiry only), and signing helpers for links.
+- `google.ts`: `startSignIn()` for `GET /api/auth/login?next=`, `finishSignIn()` for the callback (checks the OAuth state, swaps the code for the verified email, with a 15 s timeout), `safeNext()`, `siteOrigin()`, `sameOrigin()`, `redirect()`.
+
+A project keeps who may sign in and what they may open: its callback decides whether `finishSignIn()`'s email gets a session, and its own check runs on every request (playground: page access in D1; where-is-ashani: an admin list). Add `src/lib/sign-in/*.ts` to knip's `entry`, so the exports a project doesn't use aren't reported.
 
 ### Repo checks: [`templates/scripts/repo/`](templates/scripts/repo/)
 

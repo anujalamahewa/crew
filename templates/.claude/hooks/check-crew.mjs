@@ -3,10 +3,10 @@
 // 1. Checks that the plugin is installed for this project; if it isn't, it
 //    tells the user and Claude how to install it.
 // 2. Checks the files copied from crew's templates (e2e/, playwright.config.ts,
-//    scripts/db/, scripts/repo/, src/styles/, this hook): any that differ
-//    from the installed plugin's copy, or are missing from a group the
-//    project uses, are listed for the user and Claude. A file the project
-//    keeps its own version of on purpose is listed under "own" in
+//    scripts/db/, scripts/repo/, src/styles/, src/lib/sign-in/, this hook):
+//    any that differ from the installed plugin's copy, or are missing from a
+//    group the project uses, are listed for the user and Claude. A file the
+//    project keeps its own version of on purpose is listed under "own" in
 //    .claude/crew-templates.json (e.g. { "own": ["scripts/db/pull.mjs"] }).
 // Run with --sync (npm run update:crew does) to copy crew's versions over
 // those files; it prints what it copied.
@@ -37,6 +37,7 @@ const GROUPS = [
   ["playwright.config.ts", "e2e/"],
   ["scripts/db/"],
   ["src/styles/"],
+  ["src/lib/sign-in/"],
 ];
 
 const norm = (p) => resolve(p).replace(/[\\/]+$/, "");
