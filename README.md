@@ -2,6 +2,30 @@
 
 A pit crew for my projects: shared [Claude Code](https://code.claude.com) agents and skills, kept in one place so every project gets the same fixes.
 
+## What it is
+
+crew is a Claude Code plugin. Install it in a project and Claude gets a small team of specialists that check, review and ship the work, the way a pit crew services every car that comes in:
+
+- **build** runs every check CI would run, fixes what fails, then commits and pushes.
+- **screenshots** looks at the pages whose layout changed in the last Playwright run and says what changed, ignoring changes that are only data.
+- **bootstrap** knows the UI rules (Bootstrap 5.3, light and dark mode, phone first, motion, accessibility, copy) and reviews or fixes UI changes against them.
+
+The agents and the skill are generic. Each project keeps only what makes it different (its commands, colours, components and exceptions) in its own `CLAUDE.md` and `.claude/theme.md`.
+
+## Why it exists
+
+I (Anuja) build several small Next.js + Bootstrap sites, and each one needed the same Claude Code helpers: an agent to run the checks and ship, a UI reviewer, a skill holding the design rules. Every new project meant writing those agents again or copy-pasting them from the last one.
+
+The copies soon drifted apart. A fix or a better rule added in one project never reached the others, and after a few weeks no two projects had the same `build` agent or the same UI rules. Keeping them in step by hand didn't work.
+
+crew fixes that by keeping one copy in one repo:
+
+- **One place to change.** Improve an agent or a rule here, and every project picks it up with `/plugin marketplace update crew-marketplace`.
+- **New projects start ready.** Enable the plugin, write a `CLAUDE.md` and a `.claude/theme.md`, and the crew is there. Nothing to copy.
+- **Projects stay small.** A project's `.claude/` holds only what is specific to it.
+
+## What's in it
+
 | Name                | Kind  | What it does                                                                                                       |
 | ------------------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
 | `crew:build`        | agent | Runs every check CI runs (audit, format, types, lint, tests, build, smoke), fixes what fails, commits and pushes.  |
@@ -54,6 +78,29 @@ The agents and skill are generic. Each project keeps its own details:
 - **Project-only agents** (API, database, ...) stay in the project's `.claude/agents/`.
 
 A project agent with the same name as a crew agent is a separate agent (`build` vs `crew:build`), so remove the project's copy when switching to the plugin.
+
+### Warn when crew isn't installed
+
+Committing `enabledPlugins` doesn't install the plugin: each machine still runs `/plugin install crew@crew-marketplace` once. To get a reminder when it's missing, copy [`templates/check-crew.mjs`](templates/check-crew.mjs) to the project's `.claude/hooks/` and add a SessionStart hook to its `.claude/settings.json`. The script checks `~/.claude/plugins/installed_plugins.json` for `crew@crew-marketplace`; when it's missing it shows the install command and tells Claude, and it never blocks the session:
+
+```json
+"hooks": {
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "shell": "bash",
+          "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-crew.mjs\"",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}
+```
+
+Also say in the project's `CLAUDE.md` that the `crew:*` agents come from this plugin, so Claude asks for the install instead of recreating them.
 
 ## Develop
 
