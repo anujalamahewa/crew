@@ -123,7 +123,7 @@ It assumes a Next.js static export served by `wrangler pages dev` and a `session
 
 ### Live data: [`templates/scripts/db-pull.mjs`](templates/scripts/db-pull.mjs)
 
-`npm run db:pull` replaces the local D1 database, and the R2 files its pages show, with a fresh copy of production: it exports production (read-only), moves the local copies aside to `d1-backup` and `r2-backup`, imports into a fresh database, applies local migrations, then copies the listed R2 objects. Tests and screenshots always run on this, never on seeded samples.
+`npm run db:pull` replaces the local D1 database, and the R2 files its pages show, with a fresh copy of production: it exports production (read-only), saves the local tables to `database/downloads/<database>-local-backup.sql` and drops them, imports the export, applies local migrations, then copies the listed R2 objects over the local ones. It works while `wrangler pages dev` is running. Tests and screenshots always run on this, never on seeded samples.
 
 Settings: `scripts/db-pull.json` (the database name, a `tablePrefix` when the database is shared with other projects, and the R2 buckets with a query listing the keys to copy). Add `"db:pull": "node scripts/db-pull.mjs"` and gitignore `/database/downloads/` (personal data).
 

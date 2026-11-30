@@ -5,24 +5,23 @@
 // 1. Exports production D1 (every table, or only those starting with
 //    tablePrefix when the database is shared) to database/downloads/
 //    (gitignored: personal data). The newest KEEP exports are kept.
-// 2. Moves the local database and files (.wrangler/state/v3/d1 and r2) aside
-//    to d1-backup and r2-backup, replacing the last backup. Stop
-//    `npm run dev:api` (wrangler pages dev) first: it holds them open.
-// 3. Imports the export into a fresh local database, every table created
-//    before any rows (an export can insert into a table before creating one
-//    it refers to), applies local migrations production doesn't have yet,
-//    then copies each listed R2 object from production to local R2.
-// Read-only on production: an export and object downloads change nothing.
+// 2. Saves the local copy of the same tables to database/downloads/
+//    <database>-local-backup.sql, then drops them from the local database.
+// 3. Imports the export, every table created before any rows (an export can
+//    insert into a table before creating one it refers to), applies local
+//    migrations production doesn't have yet, then copies each listed R2
+//    object from production over the local one.
+// Works while `npm run dev:api` (wrangler pages dev) is running: it sees the
+// fresh data at once. Read-only on production: an export and object
+// downloads change nothing.
 // Shared baseline from crew's templates/scripts: don't edit per project.
 
 // @ts-check
 import { execFileSync } from "node:child_process";
 import {
-  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -30,7 +29,6 @@ import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const downloads = join(root, "database", "downloads");
-const state = join(root, ".wrangler", "state", "v3");
 const wrangler = join(root, "node_modules", "wrangler", "bin", "wrangler.js");
 /** Exports kept in database/downloads/. */
 const KEEP = 5;
@@ -64,21 +62,27 @@ function query(/** @type {string} */ sql, /** @type {string} */ where) {
   );
 }
 
-/** Moves a local state folder to <name>-backup, replacing the last one. */
-function backUp(/** @type {string} */ name) {
-  const dir = join(state, name);
-  if (!existsSync(dir)) return;
-  const backup = join(state, `${name}-backup`);
-  rmSync(backup, { recursive: true, force: true });
-  try {
-    renameSync(dir, backup);
-  } catch (err) {
-    throw new Error(
-      `Couldn't move .wrangler/state/v3/${name}: stop \`npm run dev:api\` (wrangler pages dev) and try again`,
-      { cause: err },
+/**
+ * The tables this pull replaces in a database: every table, or only those
+ * starting with tablePrefix; never SQLite's or Cloudflare's own.
+ */
+function tablesIn(/** @type {string} */ where) {
+  return query(
+    "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    where,
+  )
+    .map((row) => String(row.name))
+    .filter(
+      (name) =>
+        !name.startsWith("sqlite_") &&
+        !name.startsWith("_cf_") &&
+        (!settings.tablePrefix || name.startsWith(settings.tablePrefix)),
     );
-  }
 }
+
+/** `--table` options for an export of only these tables (none: every table). */
+const tableArgs = (/** @type {string[]} */ tables) =>
+  settings.tablePrefix ? tables.flatMap((t) => ["--table", t]) : [];
 
 /**
  * The export with every CREATE TABLE moved before the first row, so no row
@@ -116,44 +120,54 @@ function tablesFirst(/** @type {string} */ sql) {
 }
 
 console.log(`1. Exporting ${DB} from production…`);
-/** @type {string[]} */
-let tables = [];
-if (settings.tablePrefix) {
-  const prefix = settings.tablePrefix;
-  tables = query(
-    "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
-    "--remote",
-  )
-    .map((row) => String(row.name))
-    .filter((name) => name.startsWith(prefix));
-  if (!tables.length)
-    throw new Error(`Production has no tables starting with ${prefix}`);
-  console.log(`   Tables: ${tables.join(", ")}`);
-}
+const tables = tablesIn("--remote");
+if (!tables.length)
+  throw new Error(
+    `Production has no tables${settings.tablePrefix ? ` starting with ${settings.tablePrefix}` : ""}`,
+  );
+console.log(`   Tables: ${tables.join(", ")}`);
 mkdirSync(downloads, { recursive: true });
 // Sri Lanka's date and time (UTC+5:30): the name sorts by when it was taken.
 const lk = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString();
 const name = `${DB}-${lk.slice(0, 10)}-${lk.slice(11, 13)}${lk.slice(14, 16)}`;
 const file = join(downloads, `${name}.sql`);
-run([
-  "d1",
-  "export",
-  DB,
-  "--remote",
-  ...tables.flatMap((t) => ["--table", t]),
-  `--output=${file}`,
-]);
+run(["d1", "export", DB, "--remote", ...tableArgs(tables), `--output=${file}`]);
 for (const old of readdirSync(downloads)
   .filter((f) => f.startsWith(`${DB}-`) && /-\d{4}\.sql$/.test(f))
   .toSorted()
   .slice(0, -KEEP))
   rmSync(join(downloads, old), { force: true });
 
-console.log("\n2. Backing up the local database and files…");
-backUp("d1");
-backUp("r2");
+const local = tablesIn("--local");
+if (local.length) {
+  const backup = join(downloads, `${DB}-local-backup.sql`);
+  console.log(
+    `\n2. Backing up the local ${local.join(", ")} to ${backup}, then dropping them…`,
+  );
+  run([
+    "d1",
+    "export",
+    DB,
+    "--local",
+    ...tableArgs(local),
+    `--output=${backup}`,
+  ]);
+  run([
+    "d1",
+    "execute",
+    DB,
+    "--local",
+    "--command",
+    [
+      "PRAGMA defer_foreign_keys = on",
+      ...local.map((t) => `DROP TABLE IF EXISTS "${t}"`),
+    ].join("; "),
+  ]);
+} else {
+  console.log("\n2. The local database has none of these tables yet.");
+}
 
-console.log(`\n3. Importing ${name}.sql into a fresh local database…`);
+console.log(`\n3. Importing ${name}.sql into the local database…`);
 const importFile = join(downloads, "pull-import.sql");
 writeFileSync(importFile, tablesFirst(readFileSync(file, "utf8")));
 try {
@@ -193,5 +207,5 @@ try {
 }
 
 console.log(
-  "\nDone: the local database and files are a copy of production (the old ones are in .wrangler/state/v3/d1-backup and r2-backup).",
+  `\nDone: the local database and files are a copy of production (the old local tables are in database/downloads/${DB}-local-backup.sql).`,
 );
