@@ -2,7 +2,7 @@
 // with the local D1 and R2, which `npm run e2e` has just replaced with a
 // fresh copy of production (npm run db:pull). PORT and BINDINGS are in
 // e2e/project.ts.
-// Shared baseline from crew's templates/e2e: don't edit per project.
+// Shared baseline from crew's templates: don't edit per project.
 
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -66,10 +66,12 @@ export async function startServer() {
     if (server.exitCode !== null)
       throw new Error(`wrangler pages dev exited (${server.exitCode})`);
     try {
+      // oxlint-disable-next-line no-await-in-loop -- polls until it answers
       if ((await fetch(url)).ok) return;
     } catch {
       // not listening yet
     }
+    // oxlint-disable-next-line no-await-in-loop -- waits between polls
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error(`The server didn't answer ${url} within 60 s`);

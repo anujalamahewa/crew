@@ -1,7 +1,7 @@
 // Replaces the local database (and the files its pages show) with a fresh
 // copy of production, so tests and screenshots run on live data:
 //   npm run db:pull
-// Settings are in scripts/db-pull.json (database, tablePrefix, files).
+// Settings are in scripts/db/pull.json (database, tablePrefix, files).
 // 1. Exports production D1 (every table, or only those starting with
 //    tablePrefix when the database is shared) to database/downloads/
 //    (gitignored: personal data). The newest KEEP exports are kept.
@@ -14,7 +14,7 @@
 // Works while `npm run dev:api` (wrangler pages dev) is running: it sees the
 // fresh data at once. Read-only on production: an export and object
 // downloads change nothing.
-// Shared baseline from crew's templates/scripts: don't edit per project.
+// Shared baseline from crew's templates: settings go in scripts/db/pull.json.
 
 // @ts-check
 import { execFileSync } from "node:child_process";
@@ -27,7 +27,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 
-const root = resolve(import.meta.dirname, "..");
+const root = resolve(import.meta.dirname, "..", "..");
 const downloads = join(root, "database", "downloads");
 const wrangler = join(root, "node_modules", "wrangler", "bin", "wrangler.js");
 /** Exports kept in database/downloads/. */
@@ -38,7 +38,7 @@ const KEEP = 5;
  * @typedef {{ database: string, tablePrefix: string | null, files?: Files[] }} Settings
  */
 const settings = /** @type {Settings} */ (
-  JSON.parse(readFileSync(join(root, "scripts", "db-pull.json"), "utf8"))
+  JSON.parse(readFileSync(join(root, "scripts", "db", "pull.json"), "utf8"))
 );
 const DB = settings.database;
 

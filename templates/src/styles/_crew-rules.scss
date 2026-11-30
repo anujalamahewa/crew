@@ -1,0 +1,260 @@
+// crew's shared rules for what Bootstrap's variables can't express: the
+// font-size tokens, dark-mode shadows, notch-safe gutters, press and hover
+// feedback, the soft buttons and touch-sized controls. Imported by
+// src/app/globals.scss right after Bootstrap, before the project's own rules.
+// Shared baseline from crew's templates: don't edit per project.
+
+// The type scale for CSS Modules and inline styles, which can't read Sass
+// variables: font-size: var(--font-size-h2). Built from the variables, so a
+// size changes in one place. scripts/repo/check-repo.mjs rejects any other
+// font-size there. A project adds its extra tokens (icons, display figures)
+// in its own :root.
+:root {
+  --font-size-small: #{$small-font-size}; // 12px
+  --font-size-body: #{$font-size-base}; // 14px
+  --font-size-h3: #{$h3-font-size}; // 16px
+  --font-size-h2: #{$h2-font-size}; // 18px
+  --font-size-h1: #{$h1-font-size}; // 20px
+  // Text boxes and dropdowns: never smaller, or iPhones zoom in on focus.
+  --font-size-input: #{$input-font-size}; // 16px
+  --font-size-icon-lg: #{$icon-font-size-lg}; // 32px
+}
+
+// Placeholders are body size like other text; what's typed stays 16px, so
+// iPhones don't zoom on focus.
+.form-control::placeholder {
+  font-size: $font-size-base;
+}
+
+// Shadows need more depth to show on a dark page.
+[data-bs-theme="dark"] {
+  --bs-box-shadow-sm:
+    0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --bs-box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 8px 20px rgba(0, 0, 0, 0.35);
+  --bs-box-shadow-lg:
+    0 4px 12px rgba(0, 0, 0, 0.35), 0 20px 44px rgba(0, 0, 0, 0.5);
+}
+
+// Desktop scrollbars take width: without this, the centred .container moved
+// sideways (by half the scrollbar) between short pages and ones that scroll,
+// so tabs and card borders jumped when switching tabs. Overlay scrollbars
+// (phones, iPad, macOS) ignore it.
+html {
+  scrollbar-gutter: stable;
+}
+
+// Landscape iPhones: the page reaches under the notch (viewport-fit=cover in
+// layout.tsx), so the gutters grow to keep content clear of it.
+.container {
+  padding-left: max(calc(var(--bs-gutter-x) * 0.5), env(safe-area-inset-left));
+  padding-right: max(
+    calc(var(--bs-gutter-x) * 0.5),
+    env(safe-area-inset-right)
+  );
+}
+
+body {
+  background-color: var(--bs-tertiary-bg);
+  // Taps get their own feedback (press animations, :active styles).
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+.h1 {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+// Bootstrap only applies these shadows when $enable-shadows is on everywhere.
+.card {
+  box-shadow: var(--bs-card-box-shadow);
+}
+
+.dropdown-menu {
+  box-shadow: var(--bs-dropdown-box-shadow);
+}
+
+.modal-content {
+  box-shadow: var(--bs-modal-box-shadow);
+}
+
+// A card that is one big link (with a stretched-link): lifts on hover and
+// shows the focus ring when its link is focused. Press feedback is a Motion
+// whileTap in the component.
+.card-interactive {
+  transition:
+    box-shadow 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  @media (hover: hover) {
+    &:hover {
+      --bs-card-box-shadow: var(--bs-box-shadow-lg);
+      border-color: var(--bs-primary-border-subtle);
+      transform: translateY(-4px);
+    }
+  }
+
+  &:has(.stretched-link:focus-visible) {
+    border-color: var(--bs-primary-border-subtle);
+    box-shadow:
+      var(--bs-box-shadow),
+      0 0 0 0.25rem var(--bs-focus-ring-color);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+// Desktop (a mouse or trackpad): buttons, chips and page links lift a little
+// under the pointer and spring back down ($btn-transition). Before the press
+// rule below, so a click still shrinks them.
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn,
+  .page-link {
+    &:hover:not(:disabled, .disabled) {
+      transform: translateY(-1px);
+    }
+  }
+}
+
+// Press feedback: every button, chip, tab and page link shrinks while the
+// finger is on it and springs back ($btn-transition). Phones and iPads first:
+// :active is the only hover a touch screen has. (iOS Safari fires :active
+// because React listens for touchstart on the page.) Full-width list rows
+// shrink less, so their edges don't jump.
+.btn,
+.page-link,
+.nav-link,
+.list-group-item-action {
+  -webkit-tap-highlight-color: transparent;
+
+  &:active:not(:disabled, .disabled) {
+    transform: scale(0.94);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled, .disabled) {
+      transform: none;
+    }
+  }
+}
+
+.list-group-item-action:active:not(:disabled, .disabled) {
+  transform: scale(0.98);
+}
+
+// Their spring back (buttons get it from $btn-transition).
+@media (prefers-reduced-motion: no-preference) {
+  .nav-link,
+  .page-link,
+  .list-group-item-action {
+    transition:
+      color 0.15s ease-in-out,
+      background-color 0.15s ease-in-out,
+      border-color 0.15s ease-in-out,
+      box-shadow 0.15s ease-in-out,
+      transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+// Quiet actions (Edit, Clear) beside a primary one: a soft tint of the text
+// color, no border. The tint follows the mode, so it shows on any surface.
+.btn-soft {
+  --bs-btn-bg: rgba(var(--bs-emphasis-color-rgb), 0.06);
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-bg: rgba(var(--bs-emphasis-color-rgb), 0.11);
+  --bs-btn-hover-color: var(--bs-emphasis-color);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-bg: rgba(var(--bs-emphasis-color-rgb), 0.16);
+  --bs-btn-active-color: var(--bs-emphasis-color);
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
+}
+
+// Money, counts and timers line up in columns.
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+// A table that scrolls sideways keeps its .visually-hidden labels (absolute)
+// inside it: unpositioned, they escape the scroll box and widen the whole
+// page on phones.
+.table-responsive {
+  position: relative;
+}
+
+// Destructive actions (Delete, Logout).
+.btn-danger-soft {
+  --bs-btn-bg: var(--bs-danger-bg-subtle);
+  --bs-btn-color: var(--bs-danger-text-emphasis);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-bg: var(--bs-danger-border-subtle);
+  --bs-btn-hover-color: var(--bs-danger-text-emphasis);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-bg: var(--bs-danger-border-subtle);
+  --bs-btn-active-color: var(--bs-danger-text-emphasis);
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-focus-shadow-rgb: var(--bs-danger-rgb);
+}
+
+// A soft button that can't be used (Add with nothing typed, Delete on
+// something still in use) is plain grey at full strength: readable, and
+// clearly not the live (tinted) one beside it.
+.btn-soft,
+.btn-danger-soft {
+  --bs-btn-disabled-bg: rgba(var(--bs-emphasis-color-rgb), 0.04);
+  --bs-btn-disabled-color: var(--bs-secondary-color);
+  --bs-btn-disabled-border-color: transparent;
+  --bs-btn-disabled-opacity: 1;
+}
+
+// A small button in a list row (Edit, Pay, Delete) that stays a comfortable
+// target: at least 36px tall and 3.5rem wide, 44px tall on touch screens.
+// Use with btn-sm: <button class="btn btn-sm btn-soft btn-touch">.
+.btn-touch {
+  // Centred in its height, for links (<a class="btn">) too.
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 3.5rem;
+  min-height: 2.25rem;
+
+  @media (pointer: coarse) {
+    min-height: 2.75rem;
+  }
+}
+
+// Touch screens: a switch the size of a thumb (44 × 24px, near iOS's own)
+// rather than Bootstrap's 32 × 16, with its label's indent to match. A
+// checkbox's or radio's label is at least 24px tall (WCAG's smallest target,
+// checked by e2e/checks.ts): the box and its words are what a finger hits.
+@media (pointer: coarse) {
+  .form-check-label {
+    display: inline-block;
+    min-height: 1.5rem;
+  }
+
+  .form-switch {
+    padding-left: 3.5rem;
+  }
+
+  .form-switch .form-check-input {
+    width: 2.75rem;
+    height: 1.5rem;
+    margin-top: 0;
+    margin-left: -3.5rem;
+  }
+}
+
+// iOS centres a date box's value; line it up with the other boxes.
+.form-control::-webkit-date-and-time-value {
+  text-align: start;
+}

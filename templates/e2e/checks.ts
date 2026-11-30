@@ -1,9 +1,9 @@
-// What every page must pass, beyond its screenshot (which is only reviewed,
-// never fails a test): no errors, no sideways scrolling, buttons big enough
-// to tap, and images that load. Each check returns a list of problems, empty
-// when all is well, so a test shows every problem at once. From the
-// playground project's e2e/checks.ts.
-// Shared baseline from crew's templates/e2e: don't edit per project.
+// What every page and popup must pass, beyond its screenshot (which is only
+// reviewed, never fails a test): no errors, no sideways scrolling, buttons
+// big enough to tap, images that load, and a popup that fits on the screen.
+// Each check returns a list of problems, empty when all is well, so a test
+// shows every problem at once.
+// Shared baseline from crew's templates: don't edit per project.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -202,4 +202,34 @@ export async function layoutProblems(
     },
     { inside: scope, tappable: TAPPABLE, min: TAP_MIN, aim: TAP_AIM },
   );
+}
+
+/**
+ * A popup that doesn't fit: its box reaches past the screen's edges, or its
+ * close button or one of its action buttons isn't on screen.
+ */
+export function popupProblems(dialog: Locator): Promise<string[]> {
+  return dialog.evaluate((modal) => {
+    const problems: string[] = [];
+    const w = document.documentElement.clientWidth;
+    const h = window.innerHeight;
+    const off = (r: DOMRect) =>
+      r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1;
+    const box = modal.querySelector(".modal-content");
+    if (box && off(box.getBoundingClientRect())) {
+      const r = box.getBoundingClientRect();
+      problems.push(
+        `popup off screen: ${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)} on a ${w}×${h} screen`,
+      );
+    }
+    for (const button of modal.querySelectorAll(
+      ".modal-header button, .modal-footer button, .modal-footer a[href]",
+    )) {
+      if (off(button.getBoundingClientRect()))
+        problems.push(
+          `button off screen: "${button.getAttribute("aria-label") ?? button.textContent?.trim()}"`,
+        );
+    }
+    return problems;
+  });
 }

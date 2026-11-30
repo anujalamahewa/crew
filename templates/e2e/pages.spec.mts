@@ -3,8 +3,9 @@
 // exceptions or failed requests, no sideways scrolling, nothing too small to
 // tap, no broken images. A full-page screenshot is taken first, kept as
 // e2e/screenshots.ts says: committed only when the layout changed. Tap
-// targets under 44 px are noted on the test, not failed.
-// Shared baseline from crew's templates/e2e: don't edit per project.
+// targets under 44 px are noted on the test, not failed. The popups are in
+// e2e/popups.spec.mts.
+// Shared baseline from crew's templates: don't edit per project.
 
 import { expect, test } from "@playwright/test";
 import {
@@ -14,12 +15,17 @@ import {
   TAP_AIM,
   watchErrors,
 } from "./checks";
-import { DATA_SCREENS, EXPECTED_FAILURES, SIGN_IN_AS } from "./project";
+import {
+  BEFORE_SCREENSHOT,
+  DATA_SCREENS,
+  EXPECTED_FAILURES,
+  SIGN_IN_AS,
+} from "./project";
 import { SCREENS } from "./routes";
 import { keepScreenshot } from "./screenshots";
 import { sessionToken } from "./server";
 
-// A cold server's first pages, then up to 15 s for the network to go quiet
+// A cold server's first pages (about 20 s), then up to 15 s for the network to go quiet
 // and 10 s for images.
 test.describe.configure({ timeout: 90_000 });
 
@@ -60,8 +66,10 @@ for (const screen of SCREENS) {
         description: small.join("; "),
       });
 
-    // At the top, as a visitor first sees it.
+    // At the top, as a visitor first sees it, whatever the page scrolled to
+    // itself (a calendar opening on this month).
     await page.evaluate(() => window.scrollTo(0, 0));
+    if (BEFORE_SCREENSHOT) await BEFORE_SCREENSHOT(page);
     await keepScreenshot(page, info, screen.name, {
       fullPage: true,
       data: DATA_SCREENS.has(screen.name),

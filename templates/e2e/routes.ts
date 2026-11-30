@@ -2,7 +2,7 @@
 // route), so a new page is tested without adding it to a list; each query in
 // QUERIES and each tab in TABS (e2e/project.ts) is a screen of its own.
 // Paths are relative to the repo root, where npm runs the tests.
-// Shared baseline from crew's templates/e2e: don't edit per project.
+// Shared baseline from crew's templates: don't edit per project.
 
 import { readdirSync } from "node:fs";
 import { QUERIES, TABS } from "./project";
@@ -34,7 +34,9 @@ export const SCREENS: Screen[] = ROUTES.flatMap((route) =>
   Object.entries(QUERIES[route] ?? { "": "" }).flatMap(
     ([suffix, query]): Screen[] => {
       // A query, or a dynamic route's example path (named after the path).
-      const path = query.startsWith("/") ? query.split("?")[0] : route;
+      const path = query.startsWith("/")
+        ? (query.split("?")[0] ?? route)
+        : route;
       const name = routeName(path) + (suffix && `-${suffix}`);
       const url = query.startsWith("/") ? query : route + query;
       const tabs = TABS[route];

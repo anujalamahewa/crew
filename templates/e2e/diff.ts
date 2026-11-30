@@ -7,7 +7,7 @@
 // the data, so it's ignored.
 // The picture of a change is the new screenshot faded to grey with every
 // changed pixel in red.
-// Shared baseline from crew's templates/e2e: don't edit per project.
+// Shared baseline from crew's templates: don't edit per project.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import pixelmatch from "pixelmatch";

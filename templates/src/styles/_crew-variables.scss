@@ -1,0 +1,115 @@
+// crew's shared theme values: the type scale, form fields, corners, cards,
+// floating surfaces, shadows and the button spring. Imported by
+// src/app/globals.scss after the project's own variables and before
+// Bootstrap. Every value is !default, so a project changes one by setting it
+// first (its colours, its font, anything in .claude/theme.md that differs).
+// Shared baseline from crew's templates: don't edit per project.
+
+// Typography. Only five sizes: 12, 14, 16, 18 and 20px. Bootstrap derives
+// others from the base (1.25x, 1.5x, 0.875x...), so each one is pinned here.
+// Poppins everywhere (layout.tsx loads 400, 600 and 700). It's named here
+// rather than through --font-poppins, because Next adds an Arial "Poppins
+// Fallback" to that.
+$font-family-sans-serif: "Poppins" !default;
+$font-family-monospace: "Poppins" !default;
+$font-size-base: 0.875rem !default; // 14px body + buttons
+$font-size-sm: 0.75rem !default; // 12px: btn-sm, tooltips
+$font-size-lg: 1rem !default; // 16px: btn-lg, navbar brand
+$small-font-size: 0.75rem !default; // 12px: <small>, .small, form text
+$lead-font-size: 1rem !default;
+$lead-font-weight: 400 !default; // Bootstrap's 300 isn't loaded
+$badge-font-size: 0.75rem !default;
+$legend-font-size: 1rem !default;
+$blockquote-font-size: 1rem !default;
+$progress-font-size: 0.75rem !default;
+// Every field you type in or open (text boxes, dates, dropdowns) is 16px in
+// every size variant: iPhones zoom the page into any field under 16px when
+// it's focused. Placeholders stay 14px (_crew-rules.scss).
+$input-font-size: 1rem !default;
+$input-font-size-sm: $input-font-size !default;
+$input-font-size-lg: $input-font-size !default;
+$form-select-font-size: $input-font-size !default;
+$form-select-font-size-sm: $input-font-size !default;
+$form-select-font-size-lg: $input-font-size !default;
+$line-height-base: 1.6 !default;
+$headings-line-height: 1.4 !default;
+// Semibold (fw-semibold) and headings are 600, bold is 700 (h1 too, in
+// _crew-rules.scss); buttons are bold.
+$font-weight-semibold: 600 !default;
+$headings-font-weight: 600 !default;
+$btn-font-weight: 700 !default;
+// Headings, and fs-1 ... fs-6 (key figures use fs-4 / fs-5).
+$h1-font-size: 1.25rem !default; // 20px
+$h2-font-size: 1.125rem !default; // 18px
+$h3-font-size: 1rem !default; // 16px
+$h4-font-size: 1.125rem !default; // 18px
+$h5-font-size: 1rem !default; // 16px
+$h6-font-size: 0.875rem !default; // 14px
+// Icon glyphs only (not text): an empty state's icon.
+$icon-font-size-lg: 2rem !default; // 32px
+$enable-rfs: false !default; // keep heading sizes fixed on small screens
+
+// Status colours. The soft text colours are darker than the base, so text
+// stays readable on the soft backgrounds; dark mode derives its own.
+$success: #16a34a !default;
+$danger: #dc2626 !default;
+$warning: #f59e0b !default;
+$info: #2563eb !default;
+$success-bg-subtle: #dcfce7 !default;
+$danger-bg-subtle: #fee2e2 !default;
+$warning-bg-subtle: #fef3c7 !default;
+$info-bg-subtle: #dbeafe !default;
+$danger-border-subtle: #fecaca !default; // btn-danger-soft's hover
+$success-text-emphasis: #15803d !default;
+$danger-text-emphasis: #b91c1c !default;
+$warning-text-emphasis: #b45309 !default;
+$info-text-emphasis: #1d4ed8 !default;
+
+// Shadows: soft, layered elevation. Dark mode has its own (_crew-rules.scss).
+$box-shadow-sm:
+  0 1px 2px rgba(16, 24, 40, 0.04),
+  0 2px 8px rgba(16, 24, 40, 0.05) !default;
+$box-shadow:
+  0 2px 4px rgba(16, 24, 40, 0.04),
+  0 8px 20px rgba(16, 24, 40, 0.08) !default;
+$box-shadow-lg:
+  0 4px 12px rgba(16, 24, 40, 0.06),
+  0 20px 44px rgba(16, 24, 40, 0.14) !default;
+
+// Layout: container widths up to 1200px.
+$container-max-widths: (
+  sm: 540px,
+  md: 720px,
+  lg: 960px,
+  xl: 1140px,
+  xxl: 1200px,
+) !default;
+
+// Corners: buttons and inputs 8px, cards 12px, dialogs 16px.
+$border-radius: 0.5rem !default;
+$border-radius-sm: 0.375rem !default;
+$border-radius-lg: 0.75rem !default;
+
+// Cards
+$card-border-radius: 12px !default;
+$card-border-color: var(--bs-border-color) !default;
+$card-cap-bg: transparent !default;
+$card-box-shadow: var(--bs-box-shadow-sm) !default;
+
+// Floating surfaces: menus, toasts, dialogs
+$dropdown-border-radius: 12px !default;
+$dropdown-box-shadow: var(--bs-box-shadow-lg) !default;
+$toast-border-radius: 12px !default;
+$toast-box-shadow: var(--bs-box-shadow-lg) !default;
+$modal-content-border-radius: 16px !default;
+$modal-content-box-shadow-xs: var(--bs-box-shadow-lg) !default;
+$modal-content-box-shadow-sm-up: var(--bs-box-shadow-lg) !default;
+
+// Buttons spring back after a press (the :active scale is in
+// _crew-rules.scss). Bootstrap drops the transition for reduced motion.
+$btn-transition:
+  color 0.15s ease-in-out,
+  background-color 0.15s ease-in-out,
+  border-color 0.15s ease-in-out,
+  box-shadow 0.15s ease-in-out,
+  transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !default;

@@ -6,7 +6,7 @@
 // the committed one it replaces moves to e2e-screenshots-previous/<device>/
 // and e2e-screenshots-diff/<device>/ shows the change in red; both hold only
 // what changed this run. The screenshots agent compares them.
-// Shared baseline from crew's templates/e2e: don't edit per project.
+// Shared baseline from crew's templates: don't edit per project.
 
 import {
   copyFileSync,

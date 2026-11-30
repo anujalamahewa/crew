@@ -10,7 +10,7 @@ You compare two runs of the project's Playwright screenshots and report what cha
 
 ## Before you start
 
-Read the e2e section of `CLAUDE.md`, `playwright.config.ts` (its `projects` are the devices), `e2e/project.ts` (the project's screens, tabs and live-data screens, when it uses crew's baseline from `templates/e2e`) and, when they exist, `e2e/screenshots.ts` and `e2e/diff.ts` (where the images go and the line between a data change and a layout change). If the project's folders or rules differ from what's below, theirs win. If the project has no Playwright screenshots, say so and stop.
+Read the e2e section of `CLAUDE.md`, `playwright.config.ts` (its `projects` are the devices), `e2e/project.ts` (the project's screens, tabs and live-data screens, when it uses crew's baseline from `templates/e2e`; its `DEVICES` are the devices) and, when they exist, `e2e/screenshots.ts` and `e2e/diff.ts` (where the images go and the line between a data change and a layout change). If the project's folders or rules differ from what's below, theirs win. If the project has no Playwright screenshots, say so and stop.
 
 ## When asked to run them first
 

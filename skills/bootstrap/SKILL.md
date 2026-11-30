@@ -10,14 +10,42 @@ Shared rules for Next.js projects styled with Bootstrap 5.3 from Sass, used most
 **Two project files come first, and they win over this skill where they differ:**
 
 - `CLAUDE.md`: the project's stack, commands and conventions. The user's brief wins over both.
-- `.claude/theme.md`: the project's theme values (colour hexes, type scale, radii, shadows, spacing), its shared components, its allowed exceptions and its known UI backlog. Read it when choosing a size, colour, radius or component, and update it together with `globals.scss` when a value changes. If the project has none, create it from this skill's template (`${CLAUDE_SKILL_DIR}/theme-template.md`) by reading `globals.scss` and `src/components/`, and say so.
+- `.claude/theme.md`: the project's own theme values (colour hexes, anything that differs from the shared theme below), its shared components, its allowed exceptions and its known UI backlog. Read it when choosing a size, colour, radius or component, and update it together with `globals.scss` when a value changes. It lists only what's the project's own: don't copy this skill into it. If the project has none, create it from this skill's template (`${CLAUDE_SKILL_DIR}/theme-template.md`) by reading `globals.scss` and `src/components/`, and say so.
 
 ## Setup
 
 - `bootstrap@5.3.x` from npm; don't move to Bootstrap 6 unless asked.
-- **Sass, not prebuilt CSS.** `src/app/globals.scss` sets the variables, then `@import "../../node_modules/bootstrap/scss/bootstrap";` (the package path fails under Turbopack), then the few rules no variable covers. Never import `bootstrap/dist/css/...`. Sass deprecation warnings are silenced in `next.config.ts` (`silenceDeprecations`).
+- **Sass, not prebuilt CSS.** `src/app/globals.scss` sets the project's variables, then `@import "../styles/crew-variables";`, `@import "../../node_modules/bootstrap/scss/bootstrap";` (the package path fails under Turbopack) and `@import "../styles/crew-rules";`, then the project's own rules. Never import `bootstrap/dist/css/...`. Sass deprecation warnings are silenced in `next.config.ts` (`silenceDeprecations`).
+- **`src/styles/_crew-variables.scss` and `_crew-rules.scss` are crew's shared theme** (copied unchanged from `${CLAUDE_PLUGIN_ROOT}/templates/src/styles/`; never edit the copies). Every value in `_crew-variables.scss` is `!default`, so a project changes one by setting it in `globals.scss` before the import. A change every project should get goes into crew's template.
 - `motion` (motion.dev) through the project's motion module (usually `src/components/motion/motion.tsx`), with a strict `LazyMotion` provider in `layout.tsx`.
 - `layout.tsx` wraps pages in `<main className="container ...">`, loads the font, and sets `data-bs-theme` before first paint so dark mode never flashes.
+
+## Shared theme
+
+What crew's partials give every project that imports them, unless its `.claude/theme.md` says otherwise:
+
+- **Type.** Poppins only (layout.tsx loads 400, 600, 700; `<code>` too), line height 1.4 for headings and 1.6 for body. Five sizes, each pinned so Bootstrap computes no others:
+
+  | Use                              | Markup                            | Token                    | Size | Weight |
+  | -------------------------------- | --------------------------------- | ------------------------ | ---- | ------ |
+  | Page title (one per page)        | `<h1>`                            | `var(--font-size-h1)`    | 20px | 700    |
+  | Section title                    | `<h2>`, `.h2`                     | `var(--font-size-h2)`    | 18px | 600    |
+  | Card title                       | `<h3>`, `.h3`                     | `var(--font-size-h3)`    | 16px | 600    |
+  | Key figure                       | `fs-4` / `fs-5` + `fw-bold`       |                          | 18 / 16px | 700 |
+  | Body, placeholders               | default                           | `var(--font-size-body)`  | 14px | 400    |
+  | Small, meta, badges              | `<small>`, `.small`, `.badge`     | `var(--font-size-small)` | 12px | 400    |
+  | Buttons                          | `.btn` (`btn-sm` 12, `btn-lg` 16) |                          | 14px | 700    |
+  | Typed or opened fields           | `.form-control`, `.form-select`   | `var(--font-size-input)` | 16px | 400    |
+  | Icon glyphs only                 |                                   | `var(--font-size-icon-lg)` | 32px |      |
+
+  Token names mean the same thing in every project: `small` is 12px and `body` 14px everywhere; a project with a larger scale of its own keeps those two and lists its other tokens in `.claude/theme.md`. `h1` has -0.01em letter-spacing; `.tabular-nums` lines up money and counts.
+- **Buttons.** `btn-primary` (one per group), `btn-outline-secondary`, `btn-soft` (a faint tint of the text colour, no border: the primary's neighbours) and `btn-danger-soft` (soft red: every Delete and Logout). Disabled soft buttons are plain grey at full strength. `btn-touch` keeps a `btn-sm` in a list row at least 36px tall and 3.5rem wide (44px on touch screens). Every `.btn`, `.nav-link`, `.page-link` and `.list-group-item-action` shrinks to 0.94 while pressed (rows 0.98) and springs back; buttons and page links lift 1px under a mouse.
+- **Corners:** `$border-radius-sm` 6px, `$border-radius` 8px (buttons, inputs), `-lg` 12px; cards, menus and toasts 12px; dialogs and sheets 16px. Pills (`rounded-pill`) for chips and the account button.
+- **Cards:** plain `.card` already has radius, border and `var(--bs-box-shadow-sm)`; padding is Bootstrap's 16px. A whole-card link adds `card-interactive` (lifts with a bigger shadow under a mouse, focus ring on its link). Something empty or not due yet steps back: transparent, dashed border, no shadow.
+- **Shadows:** soft layered `$box-shadow-sm` (cards, chips, search box, stuck toolbar), `$box-shadow` (hovered cards) and `$box-shadow-lg` (dropdowns, toasts, dialogs), deeper in dark mode. Use `shadow-*` or `var(--bs-box-shadow*)`.
+- **Spacing:** Bootstrap's scale, `1` 4px, `2` 8px, `3` 16px, `4` 24px; `5` (48px) only for large empty states; 12px in a module is `0.75rem`.
+- **Status colours:** success `#16A34A`, danger `#DC2626`, warning `#F59E0B`, info `#2563EB`, with soft backgrounds and darker text-on-soft colours; dark mode derives its own.
+- **Layout:** `.container` up to 1200px, its gutters clear a landscape iPhone's notch (`env(safe-area-inset-*)`); the page background is `--bs-tertiary-bg`, surfaces `--bs-body-bg`; `scrollbar-gutter: stable`. On touch screens switches are 44 × 24px and check labels at least 24px tall.
 
 ## Rules
 

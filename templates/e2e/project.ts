@@ -1,10 +1,34 @@
 // This project's settings for the e2e tests. Every other file in e2e/ (and
 // playwright.config.ts) is the shared baseline from the crew plugin's
-// templates/e2e, copied unchanged: change behaviour for this project here.
+// templates, copied unchanged: change behaviour for this project here.
 // This is crew's starting point: copy it to e2e/project.ts and fill it in.
+
+import { devices, type Page, type Project } from "@playwright/test";
+import type { Popup, Server } from "./types";
 
 /** Port of the local test server (wrangler pages dev on out/). */
 export const PORT = 8790;
+
+/**
+ * The devices every test runs on (Playwright projects; each name is a
+ * screenshot folder). Visitors are on iPhone and iPad (Safari), so those run
+ * in WebKit. mobile-landscape runs only the popups (a sheet's title, fields
+ * and buttons must fit in 352px of height); pages just reflow wider.
+ */
+export const DEVICES: Project[] = [
+  { name: "mobile", use: { ...devices["iPhone 17"] } },
+  {
+    name: "mobile-landscape",
+    use: { ...devices["iPhone 17 landscape"] },
+    testMatch: "popups.spec.mts",
+  },
+  {
+    name: "mobile-dark",
+    use: { ...devices["iPhone 17"], colorScheme: "dark" },
+  },
+  { name: "tablet", use: { ...devices["iPad Pro 11"] } },
+  { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+];
 
 /**
  * Who the tests sign in as (a `session` cookie signed with a test secret,
@@ -18,6 +42,14 @@ export const SIGN_IN_AS: string | null = null;
  * .dev.vars), e.g. "TELEGRAM_API_URL=http://127.0.0.1:8791" for a fake.
  */
 export const BINDINGS: string[] = [];
+
+/**
+ * A server of the project's own instead of e2e/server.ts's (e.g. the smoke
+ * test's, with fakes and test data), or null. It must sign sessions with
+ * process.env.E2E_SECRET, and serve on PORT. Playwright loads this file as
+ * CommonJS: load an ES module (.mjs) with `await import()` inside start().
+ */
+export const SERVER: Server | null = null;
 
 /**
  * Routes that show something else for a query: each query is another screen,
@@ -45,3 +77,16 @@ export const DATA_SCREENS = new Set<string>([]);
 
 /** API calls that fail on purpose on a route, by route (the page shows the error). */
 export const EXPECTED_FAILURES: Record<string, string> = {};
+
+/**
+ * Runs on every page just before its screenshot, scrolled to the top (e.g.
+ * check that a back-to-top button is hidden there), or null.
+ */
+export const BEFORE_SCREENSHOT: ((page: Page) => Promise<void>) | null = null;
+
+/**
+ * Every kind of popup, opened (never saved) by e2e/popups.spec.mts. [] when
+ * the project has none.
+ * e.g. { name: "add-user", route: "/admin", press: ["Add user"] }
+ */
+export const POPUPS: Popup[] = [];
