@@ -14,15 +14,17 @@ const ROUTES = readdirSync("src/app", { recursive: true, encoding: "utf8" })
   .map((f) => `/${f.replace(/\/?page\.tsx$/, "")}`)
   .toSorted();
 
-const dynamic = ROUTES.filter((r) => r.includes("["));
+// A dynamic route ([slug]) has no URL of its own: its entry in QUERIES gives
+// example paths ({ "": "/talks/my-talk" }), or none ({}) to skip it.
+const dynamic = ROUTES.filter((r) => r.includes("[") && !(r in QUERIES));
 if (dynamic.length)
   throw new Error(
-    `e2e/routes.ts: dynamic routes need example paths in QUERIES: ${dynamic.join(", ")}`,
+    `e2e/routes.ts: dynamic routes need example paths (or {}) in QUERIES: ${dynamic.join(", ")}`,
   );
 
-/** A route as a file name: "/" → "home", "/family/people" → "family-people". */
-const routeName = (route: string) =>
-  route === "/" ? "home" : route.slice(1).replaceAll("/", "-");
+/** A path as a file name: "/" → "home", "/family/people" → "family-people". */
+const routeName = (path: string) =>
+  path === "/" ? "home" : path.slice(1).replaceAll("/", "-");
 
 /** One screen to take: a URL, the tab to open on it, and its file name. */
 export type Screen = { route: string; url: string; tab?: string; name: string };
@@ -31,8 +33,10 @@ export type Screen = { route: string; url: string; tab?: string; name: string };
 export const SCREENS: Screen[] = ROUTES.flatMap((route) =>
   Object.entries(QUERIES[route] ?? { "": "" }).flatMap(
     ([suffix, query]): Screen[] => {
-      const name = routeName(route) + (suffix && `-${suffix}`);
-      const url = route + query;
+      // A query, or a dynamic route's example path (named after the path).
+      const path = query.startsWith("/") ? query.split("?")[0] : route;
+      const name = routeName(path) + (suffix && `-${suffix}`);
+      const url = query.startsWith("/") ? query : route + query;
       const tabs = TABS[route];
       if (!tabs) return [{ route, url, name }];
       return tabs.map((tab) => ({

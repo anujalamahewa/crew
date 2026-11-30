@@ -22,8 +22,10 @@ export const BINDINGS: string[] = [];
 /**
  * Routes that show something else for a query: each query is another screen,
  * named <route>-<suffix> ("" keeps the route's name). Dynamic routes
- * ([id]) must be listed here with an example path.
- * e.g. { "/offers": { "": "", hnb: "?bank=HNB" } }
+ * ([slug]) must be listed here with example paths, each a screen named after
+ * its path, or with {} to skip them (nothing to show yet).
+ * e.g. { "/offers": { "": "", hnb: "?bank=HNB" },
+ *        "/talks/[slug]": { "": "/talks/my-talk" } }
  */
 export const QUERIES: Record<string, Record<string, string>> = {};
 
