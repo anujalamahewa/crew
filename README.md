@@ -119,6 +119,25 @@ sh githooks/install.sh /path/to/repo
 
 Hooks live in `.git/`, which git doesn't copy, so run it again after a fresh clone. The name, email and GitHub user are in [`githooks/identity.sh`](githooks/identity.sh).
 
+On my machine a global rule does all of this for every repo under `D:\GitHubPersonal`, new clones included, so the installer isn't needed there. `~/.gitconfig` loads a personal file only for that folder:
+
+```ini
+# ~/.gitconfig
+[includeIf "gitdir/i:D:/GitHubPersonal/"]
+	path = ~/.gitconfig-personal
+
+# ~/.gitconfig-personal
+[user]
+	name = Anuja Lamahewa
+	email = 12027102+anujalamahewa@users.noreply.github.com
+[core]
+	hooksPath = D:/GitHubPersonal/crew/githooks
+[url "https://anujalamahewa@github.com/anujalamahewa/"]
+	insteadOf = https://github.com/anujalamahewa/
+```
+
+Repos elsewhere keep the global (work) identity. With `core.hooksPath` pointing here, editing `githooks/` changes the hooks for every personal repo at once, and moving or deleting this repo turns them off.
+
 ## Develop
 
 ```
