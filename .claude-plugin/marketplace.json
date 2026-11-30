@@ -1,0 +1,12 @@
+{
+  "name": "crew-marketplace",
+  "description": "Shared Claude Code agents and skills for my Next.js + Bootstrap projects.",
+  "owner": { "name": "Anuja Lamahewa" },
+  "plugins": [
+    {
+      "name": "crew",
+      "source": "./",
+      "description": "Build, screenshots and bootstrap agents, and the bootstrap UI skill."
+    }
+  ]
+}

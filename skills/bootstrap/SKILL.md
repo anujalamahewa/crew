@@ -1,0 +1,68 @@
+---
+name: bootstrap
+description: Build, design and review UI with Bootstrap 5.3 compiled from Sass and Motion, in light and dark mode - the rules, the theme (colours, type, buttons, spacing, motion) and the design judgement (hierarchy, states, copy). Use for any page, component, layout, styling, theme, animation or Sass change under src/.
+---
+
+# Bootstrap, Motion, theme and design
+
+Shared rules for Next.js projects styled with Bootstrap 5.3 from Sass, used mostly on iPhones and iPads. Every page should feel like one calm, native-feeling app: quick to scan, obvious to act on, the same in light and dark mode.
+
+**Two project files come first, and they win over this skill where they differ:**
+
+- `CLAUDE.md`: the project's stack, commands and conventions. The user's brief wins over both.
+- `.claude/theme.md`: the project's theme values (colour hexes, type scale, radii, shadows, spacing), its shared components, its allowed exceptions and its known UI backlog. Read it when choosing a size, colour, radius or component, and update it together with `globals.scss` when a value changes. If the project has none, create it from this skill's template (`${CLAUDE_SKILL_DIR}/theme-template.md`) by reading `globals.scss` and `src/components/`, and say so.
+
+## Setup
+
+- `bootstrap@5.3.x` from npm; don't move to Bootstrap 6 unless asked.
+- **Sass, not prebuilt CSS.** `src/app/globals.scss` sets the variables, then `@import "../../node_modules/bootstrap/scss/bootstrap";` (the package path fails under Turbopack), then the few rules no variable covers. Never import `bootstrap/dist/css/...`. Sass deprecation warnings are silenced in `next.config.ts` (`silenceDeprecations`).
+- `motion` (motion.dev) through the project's motion module (usually `src/components/motion/motion.tsx`), with a strict `LazyMotion` provider in `layout.tsx`.
+- `layout.tsx` wraps pages in `<main className="container ...">`, loads the font, and sets `data-bs-theme` before first paint so dark mode never flashes.
+
+## Rules
+
+Numbered so reviews can cite them.
+
+1. **No Bootstrap JavaScript.** No `data-bs-toggle`/`dismiss`/`target`, no `bootstrap.bundle` or `window.bootstrap`. Dropdowns, modals, offcanvas and toasts are Bootstrap markup driven by React state and Motion. If a plugin is ever truly needed (ask first), import that single plugin in `useEffect` and dispose it on unmount.
+2. **Reuse shared components** in `src/components/` before writing markup (the project's list is under Components in `.claude/theme.md`). When the same markup is needed a second time, make it a component (one folder each, `src/components/<name>/<name>.tsx`, with its `.module.css` beside it). Icons are inline SVGs with `currentColor`; no icon library.
+3. **Bootstrap 5.3 names only.** No v4 classes (`ml-*`/`mr-*`, `pl-*`/`pr-*`, `float-left`, `text-left`, `badge-*`, `btn-block`, `form-group`, `custom-*`, `sr-only`, `no-gutters`, `thead-*`, `font-weight-*`). No deprecated 5.3 ones (`text-muted` → `text-body-secondary`, `navbar-dark`, `dropdown-menu-dark`, `btn-close-white`). Unsure? Check `node_modules/bootstrap/scss/`.
+4. **Utilities before styles.** Use spacing, flex and display utilities. Inline `style` only for computed values. Anything else goes in a CSS Module next to the component (`*.module.css`), using `var(--bs-*)` and the font tokens. `globals.scss` is the only global stylesheet. No Tailwind.
+5. **Light and dark.** Use adaptive classes and variables only:
+
+   | Use this                                          | Not this                                    |
+   | ------------------------------------------------- | ------------------------------------------- |
+   | `bg-body` (surface), `bg-body-tertiary` (page)    | `bg-white`, `bg-light`                      |
+   | `text-body`, `text-body-secondary`                | `text-dark`, `text-muted`, `text-black-50`  |
+   | `badge border text-body-secondary`                | `text-bg-light`, `text-bg-dark`             |
+   | `bg-*-subtle text-*-emphasis` for status          | `text-bg-danger` etc. on small badges       |
+   | `var(--bs-tertiary-bg)`, `var(--bs-border-color)` | hex colours anywhere outside `globals.scss` |
+
+   `text-primary` and `btn-outline-primary` are often too dim on a dark page: brand-coloured text uses a link or `var(--bs-link-color)`. Every colour is defined in `globals.scss` (the palette is in `.claude/theme.md`). Always allowed: `bg-white` behind third-party logos, which need white in both modes, and `viewport.themeColor` in `layout.tsx` (no CSS variables there). Other exceptions are listed in `.claude/theme.md`.
+
+6. **Layout.** Pages start with rows, never another container. Responsive classes go small to large (`col-12 col-md-6`). Media queries use Bootstrap's breakpoints (`min-width` 576/768/992/1200/1400px), and touch-only sizing uses `@media (pointer: coarse)`. Design for a 390px phone first: no sideways page scroll (long chip rows scroll inside their own row), touch targets at least 44px on touch screens, text lines under about 80 characters. Fixed elements render through a portal, and edge-to-edge ones respect `env(safe-area-inset-*)`. **Fill the row**, on every screen: controls that sit together (a search box and a filter, two fields) share the row's full width through the grid (`row g-2` with `col-12 col-md-6`, or `col-md-4` for three), never fixed widths that leave a gap at the end; one control alone takes the whole row; phones stack them full width. **Buttons share a row**, on every screen size: up to three side by side (equal widths on phones, the main action last, under the thumb), and a fourth starts a new row. Never stack buttons one per row full width. Phone sheets float 0.5rem in from the screen's edges. **Every popup has its title on the left and a close button (X) on the right** of its header, on phones, iPads and desktop. So no popup has its own Cancel or Close button: the footer holds only actions (Save, Delete, Edit), and a popup with nothing to do but read has no footer. The one exception is a confirmation ("Are you sure?"), where saying no keeps its own Cancel. On iPad and desktop a tall popup keeps its header and footer in view and scrolls its body.
+7. **Accessibility.** `<button>` for actions, links for navigation, never a clickable `div`. One `<h1>` per page, then headings in order. Every control has an accessible name (label, `aria-label` or `visually-hidden`). Alerts get `role="alert"` (errors) or `role="status"` (information). Keep focus rings. ARIA only for what HTML can't express. Accessible names add context the visual label leaves out ("Edit payment of 1,250.00 on 05 Mar 2026").
+8. **Overrides.** Theme changes go in `globals.scss`: prefer a Sass variable set **before** the import (check the name exists in `_variables.scss` / `_variables-dark.scss`), else a rule after it that sets component variables (`--bs-btn-bg`, ...). A CSS Module may restyle a Bootstrap class only under its own local class (`.actions :global(.btn)`). No `!important`, no edits in `node_modules`.
+9. **Type.** Only the sizes in the project's type scale (`.claude/theme.md`; usually 12/14/16/18/20px). In markup use headings, `small` and `fs-*`; in modules and inline styles use `var(--font-size-*)` (never `rem`/`px`). Form fields are always 16px, because iPhones zoom into smaller ones: never shrink a `form-control` or `form-select`, and don't use their `-sm` variants. Only the font weights `layout.tsx` loads. Money, counts and numbers that line up use `tabular-nums`.
+10. **Theme components.** One `btn-primary` per group; its neighbours use `btn-soft`. Every Delete and Logout uses `btn-danger-soft` (never solid `btn-danger`). Plain `.card` already has radius, border and shadow (no `rounded-*` or `shadow` classes); a whole-card link gets press feedback (a pressable wrapper or `whileTap`). Status is an icon plus a word in `text-*-emphasis`, never colour alone; soft badges are for short urgent labels ("2 days left", "New"). **Moving between a section's sub-pages is always tabs** (`nav nav-underline border-bottom`, through the project's tabs component when it has one). Chips and segmented controls filter or switch views within one page (the path stays the same, only the query changes); they never link to another page.
+11. **Motion: big and expressive on every device.** The site should feel like a native app: things visibly arrive, leave, slide and spring back, on iPhone, iPad and desktop alike. Build each animation touch-first (presses, swipes, sheets, page pushes), then make sure desktop gets the same animation plus its own feedback: hover lifts under `@media (hover: hover)`, swipes also work by mouse drag and arrow keys (with visible previous/next buttons), and nothing is touch-only. Hover is never the only feedback, since touch screens have none.
+    - **View Transitions** (the browser's) for page and tab changes, not Motion, with their CSS in `globals.scss`. The navbar stays still.
+    - **Motion** for everything inside a page. Use `m.*` from `motion/react`, never `motion.*` (strict `LazyMotion` throws). Reuse what the motion module exports (springs, reveal, list-item presets, a pressable wrapper, a count-up) and add new shared presets there the first time a page needs one, rather than inlining numbers in pages.
+    - Every `.btn` and `.nav-link` already shrinks when pressed and springs back (`globals.scss`), and lifts on desktop hover; don't add `whileTap` to plain buttons. The exception is a button or row that is itself an `m.*` element: Motion's inline `transform` beats the CSS, so give it `whileTap={{ scale: 0.98 }}`.
+    - Be generous: entrances 24–40px with a spring, list changes animated, numbers counting, progress bars filling, sheets and toasts springing. Still, motion answers an action, a page change or data arriving; nothing loops or moves on its own, and it never delays a tap (exits under 200ms).
+    - Animate `transform` and `opacity` (cheap on iPhone), not `top`/`height`/`margin`; use `layout` for reflow (skip it on long lists). Animated rows sit in `<AnimatePresence initial={false}>` with keyed children, or they drop in on every page load. Nothing may widen the page on a 390px phone while it moves (clip with `overflow-x: clip`).
+    - Anything given a `view-transition-name` becomes its own stacking layer: check its `z-index` against menus and sticky toolbars.
+    - Reduced motion: `MotionConfig reducedMotion="user"` drops Motion's transforms; anything else (a `width`) checks `useReducedMotion()` itself, View Transition slides fall back to fades, and any CSS transition or transform needs its own `prefers-reduced-motion` rule.
+
+## Design judgement
+
+- **Start from the job.** Who uses the page and for what, the one thing to see first (on a bill: the total and whether it's paid), and the main action. Screenshots show content and problems, not a style to copy.
+- **Hierarchy and restraint.** One focal point per card or section; everything else smaller and quieter. Borders, dividers, badges and icons must carry information. No card inside a card, and no tinted panels in cards: group with spacing, small labels and thin dividers. Plain facts are text, not badges. Before finishing, remove one accessory.
+- **States.** Every list has empty, loading (skeleton first, then a `progress` bar on reloads) and error states. Empty states say what to do next. Errors say what happened without apologising, and keep cached data on screen. Things that don't need attention step back (dashed, transparent).
+- **Avoid generic patterns:** a small label above every heading, ALL-CAPS labels, long `A · B · C` meta strings (write a phrase: "Paid by Sam on 27 Jan"), arrows appended to button text, identical cards for things that aren't a list, gradient washes, jargon the user didn't choose.
+- **Writing.** Plain words, the user's names for things, sentence case, active verbs ("Edit bill"). Popups: the title says what it does ("Add person", "Edit Sam Perera": the thing's name when it has one, else "Edit payment"), and the main button is just "Add" or "Save" ("Add anyway" after a warning), since the title already names the thing. Tests find buttons by these names (`getByRole`), so no `data-testid`. The same action keeps its name in its toast. Each line does one job.
+
+## Before you finish
+
+1. Check the page at about 390px and 1360px, in light and dark mode: hierarchy at a glance, one primary per group, no sideways scroll, dark-mode contrast, tap targets, focus rings, empty and error states. For signed-in pages, serve it the way `CLAUDE.md` describes.
+2. Run the project's full check (the gate command in `CLAUDE.md`).
+3. Report what changed and what you couldn't check (states the local data lacks, real devices, screen readers).
