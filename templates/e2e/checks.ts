@@ -206,7 +206,10 @@ export async function layoutProblems(
 
 /**
  * A popup that doesn't fit: its box reaches past the screen's edges, or its
- * close button or one of its action buttons isn't on screen.
+ * close button or one of its action buttons isn't on screen. A Bootstrap
+ * modal's box is its .modal-content and its buttons are in the header and
+ * footer; any other popup (a native <dialog>) is its own box, and its buttons
+ * are all those outside a part of it that scrolls.
  */
 export function popupProblems(dialog: Locator): Promise<string[]> {
   return dialog.evaluate((modal) => {
@@ -215,16 +218,29 @@ export function popupProblems(dialog: Locator): Promise<string[]> {
     const h = window.innerHeight;
     const off = (r: DOMRect) =>
       r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1;
-    const box = modal.querySelector(".modal-content");
-    if (box && off(box.getBoundingClientRect())) {
+    const content = modal.querySelector(".modal-content");
+    const box = content ?? modal;
+    if (off(box.getBoundingClientRect())) {
       const r = box.getBoundingClientRect();
       problems.push(
         `popup off screen: ${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)} on a ${w}×${h} screen`,
       );
     }
-    for (const button of modal.querySelectorAll(
-      ".modal-header button, .modal-footer button, .modal-footer a[href]",
-    )) {
+    /** Inside a part of the popup that scrolls (its body). */
+    const scrolled = (el: Element) => {
+      for (let p = el.parentElement; p && p !== modal; p = p.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return true;
+      }
+      return false;
+    };
+    const buttons = content
+      ? modal.querySelectorAll(
+          ".modal-header button, .modal-footer button, .modal-footer a[href]",
+        )
+      : [...modal.querySelectorAll("button, a[href]")].filter(
+          (b) => !scrolled(b),
+        );
+    for (const button of buttons) {
       if (off(button.getBoundingClientRect()))
         problems.push(
           `button off screen: "${button.getAttribute("aria-label") ?? button.textContent?.trim()}"`,

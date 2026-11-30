@@ -27,6 +27,13 @@ export type Popup = {
    * Edit. null: not on phones (the same popup is covered another way).
    */
   phone?: { route?: string; press: (string | RegExp)[] } | null;
+  /**
+   * The same for wider screens (md and up): another way there, or null when
+   * the popup is only on phones (a bottom sheet the wide layout doesn't use).
+   */
+  wide?: { route?: string; press: (string | RegExp)[] } | null;
+  /** A tab (role="tab") to click on the route before pressing the buttons. */
+  tab?: string;
   /** Opened signed out (a sign-in popup), even when SIGN_IN_AS is set. */
   signedOut?: boolean;
 };

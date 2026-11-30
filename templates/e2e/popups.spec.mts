@@ -4,6 +4,9 @@
 // (an iPhone on its side too: mobile-landscape runs only these). A popup is
 // only opened, never saved, so the database doesn't change. The screenshots
 // are kept like the pages' (e2e/screenshots.ts) as popup-<name>.png.
+// A popup is a Bootstrap modal (role="dialog" or "alertdialog") or a native
+// <dialog>; it may sit behind a tab (`tab`), or exist only on phones
+// (`wide: null`) or only on wider screens (`phone: null`).
 // Each passes the checks in e2e/checks.ts: no console errors, uncaught
 // exceptions or failed requests, the popup and its buttons on screen, nothing
 // in it too small to tap; and its close button ("Close") closes it.
@@ -55,14 +58,16 @@ for (const popup of POPUPS) {
 
     const phone = (page.viewportSize()?.width ?? MD) < MD;
     test.skip(phone && popup.phone === null, "not on phones");
+    test.skip(!phone && popup.wide === null, "only on phones");
     const way: { route?: string; press?: (string | RegExp)[] } =
-      (phone && popup.phone) || {};
+      (phone ? popup.phone : popup.wide) || {};
     const route = way.route ?? popup.route;
     const press = way.press ?? popup.press;
 
     // Not "networkidle": desktop Chromium can wait on it past the timeout.
     await page.goto(route);
     await page.evaluate(() => document.fonts.ready);
+    if (popup.tab) await page.getByRole("tab", { name: popup.tab }).click();
     for (const [i, name] of press.entries()) {
       const target = button(page, name);
       // The first button waits for the page's data. A popup that needs data
@@ -79,11 +84,17 @@ for (const popup of POPUPS) {
       await target.click();
     }
 
-    const dialog = page.getByRole("dialog").last();
+    // A dialog, or an "Are you sure?" alertdialog.
+    const dialog = page
+      .getByRole("dialog")
+      .or(page.getByRole("alertdialog"))
+      .last();
     await expect(dialog).toBeVisible();
-    // Done loading (a popup that fetches something), then in place.
+    // Done loading (a popup that fetches something), then in place: a
+    // Bootstrap modal's .modal-content, else the dialog itself.
     await expect(dialog.locator(".spinner-border")).toHaveCount(0);
-    await settled(page, dialog.locator(".modal-content"));
+    const content = dialog.locator(".modal-content");
+    await settled(page, (await content.count()) ? content : dialog);
     const { problems, small } = await layoutProblems(page, dialog);
     problems.push(...(await popupProblems(dialog)));
     if (small.length)

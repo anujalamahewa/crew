@@ -119,7 +119,7 @@ Settings: `e2e/project.ts` (port, devices, who to sign in as, the test server's 
 4. Add `e2e/` to knip's `entry` (`e2e/**/*.spec.mts`) and `project`.
 5. `npm run build`, then `npm run e2e`.
 
-It assumes a Next.js static export served by `wrangler pages dev` and a `session` cookie of `base64url({ email, exp })` plus its HMAC-SHA256 under `SESSION_SECRET` (`sessionToken()` in `e2e/server.ts`; a project's own `SERVER` must use `process.env.E2E_SECRET`). Popups are Bootstrap modal markup (`role="dialog"`, `.modal-content`, a "Close" button).
+It assumes a Next.js static export served by `wrangler pages dev` and a `session` cookie of `base64url({ email, exp })` plus its HMAC-SHA256 under `SESSION_SECRET` (`sessionToken()` in `e2e/server.ts`; a project's own `SERVER` must use `process.env.E2E_SECRET`). Popups are Bootstrap modals (`role="dialog"` or `"alertdialog"`, `.modal-content`) or native `<dialog>`s, each with a "Close" button; one can sit behind a tab (`tab`) or exist only on phones (`wide: null`).
 
 ### Theme: [`templates/src/styles/`](templates/src/styles/)
 
