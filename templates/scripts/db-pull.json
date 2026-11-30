@@ -1,0 +1,12 @@
+{
+  "$comment": "Settings for scripts/db-pull.mjs (crew's templates/scripts). database: the D1 database_name in wrangler.toml. tablePrefix: copy only tables starting with it (when the database is shared with other projects), or null for every table. files: R2 objects the pages show, each bucket with a query on the local copy whose `key` column lists the keys to copy; [] when there are none.",
+  "database": "my-database",
+  "tablePrefix": null,
+  "files": [
+    {
+      "bucket": "my-bucket",
+      "keys": "SELECT 'photos/' || photo_id || '.jpg' AS key FROM items WHERE photo_id IS NOT NULL",
+      "contentType": "image/jpeg"
+    }
+  ]
+}

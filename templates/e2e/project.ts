@@ -1,0 +1,45 @@
+// This project's settings for the e2e tests. Every other file in e2e/ (and
+// playwright.config.ts) is the shared baseline from the crew plugin's
+// templates/e2e, copied unchanged: change behaviour for this project here.
+// This is crew's starting point: copy it to e2e/project.ts and fill it in.
+
+/** Port of the local test server (wrangler pages dev on out/). */
+export const PORT = 8790;
+
+/**
+ * Who the tests sign in as (a `session` cookie signed with a test secret,
+ * see sessionToken() in e2e/server.ts), or null to test signed out. Use an
+ * account that sees every page (an admin).
+ */
+export const SIGN_IN_AS: string | null = null;
+
+/**
+ * Extra bindings for the test server, beside SESSION_SECRET (they replace
+ * .dev.vars), e.g. "TELEGRAM_API_URL=http://127.0.0.1:8791" for a fake.
+ */
+export const BINDINGS: string[] = [];
+
+/**
+ * Routes that show something else for a query: each query is another screen,
+ * named <route>-<suffix> ("" keeps the route's name). Dynamic routes
+ * ([id]) must be listed here with an example path.
+ * e.g. { "/offers": { "": "", hnb: "?bank=HNB" } }
+ */
+export const QUERIES: Record<string, Record<string, string>> = {};
+
+/**
+ * Pages with tabs that aren't routes of their own (role="tab" buttons): each
+ * tab is another screen, named <route>-<tab>, opened by clicking it.
+ * e.g. { "/admin": ["Update", "History"] }
+ */
+export const TABS: Record<string, string[]> = {};
+
+/**
+ * Screens whose data differs on every run (logs, forecasts, a countdown, a
+ * map): a screenshot replaces theirs only on a new width or over 10% of
+ * pixels, instead of a new size or over 1%.
+ */
+export const DATA_SCREENS = new Set<string>([]);
+
+/** API calls that fail on purpose on a route, by route (the page shows the error). */
+export const EXPECTED_FAILURES: Record<string, string> = {};

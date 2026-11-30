@@ -10,7 +10,13 @@ You compare two runs of the project's Playwright screenshots and report what cha
 
 ## Before you start
 
-Read the e2e section of `CLAUDE.md`, `playwright.config.ts` (its `projects` are the devices) and, when they exist, `e2e/screenshots.ts` and `e2e/diff.ts` (where the images go and the line between a data change and a layout change). If the project's folders or rules differ from what's below, theirs win. If the project has no Playwright screenshots, say so and stop.
+Read the e2e section of `CLAUDE.md`, `playwright.config.ts` (its `projects` are the devices), `e2e/project.ts` (the project's screens, tabs and live-data screens, when it uses crew's baseline from `templates/e2e`) and, when they exist, `e2e/screenshots.ts` and `e2e/diff.ts` (where the images go and the line between a data change and a layout change). If the project's folders or rules differ from what's below, theirs win. If the project has no Playwright screenshots, say so and stop.
+
+## When asked to run them first
+
+1. If the project has a database, replace the local one with a fresh copy of production: the project's pull script (usually `npm run db:pull`; read-only on production). Screenshots are always of live data, never seeded samples. No pull script: stop and say so (crew's `templates/scripts` has one; the `crew:build` agent sets it up).
+2. `npm run build`, then the project's e2e command, on the devices the caller asks for (phones only unless told otherwise, e.g. `-- --project=mobile --project=mobile-dark`).
+3. Then compare as below. A first run has no previous images: Read each new screenshot and report only what looks broken.
 
 ## The images
 

@@ -1,0 +1,56 @@
+// Keeps a screenshot the e2e tests just took (pages.spec.mts, popups.spec.mts).
+// Each run's goes to e2e-screenshots-latest/<device>/<name>.png first. It
+// replaces the committed e2e/screenshots/<device>/<name>.png only when the
+// layout changed (a new size, or over 1% of pixels, e2e/diff.ts), so dates and
+// counts don't change git (a data screenshot: over 10%, height ignored). Then
+// the committed one it replaces moves to e2e-screenshots-previous/<device>/
+// and e2e-screenshots-diff/<device>/ shows the change in red; both hold only
+// what changed this run. The screenshots agent compares them.
+// Shared baseline from crew's templates/e2e: don't edit per project.
+
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import type { Page, TestInfo } from "@playwright/test";
+import { compareScreenshots } from "./diff";
+
+export async function keepScreenshot(
+  page: Page,
+  info: TestInfo,
+  name: string,
+  { fullPage = false, data = false } = {},
+) {
+  const file = join(info.project.name, `${name}.png`);
+  const root = join(info.project.testDir, "..");
+  const latest = join(root, "e2e-screenshots-latest", file);
+  const committed = join(info.project.testDir, "screenshots", file);
+  const previous = join(root, "e2e-screenshots-previous", file);
+  const diff = join(root, "e2e-screenshots-diff", file);
+  await page.screenshot({ path: latest, fullPage });
+
+  if (!existsSync(committed)) {
+    mkdirSync(dirname(committed), { recursive: true });
+    copyFileSync(latest, committed);
+    info.annotations.push({ type: "new", description: "first screenshot" });
+    return;
+  }
+  const change = compareScreenshots(committed, latest, data);
+  if (change.changed) {
+    for (const path of [previous, diff])
+      mkdirSync(dirname(path), { recursive: true });
+    change.writeDiff(diff);
+    renameSync(committed, previous);
+    copyFileSync(latest, committed);
+    info.annotations.push({ type: "changed", description: change.summary });
+  } else if (info.retry === 0) {
+    // Data only: keep the committed image. A retry leaves the folders as the
+    // first try left them (it may have just replaced this one).
+    rmSync(previous, { force: true });
+    rmSync(diff, { force: true });
+  }
+}

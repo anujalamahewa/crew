@@ -1,2 +1,2 @@
 githooks/* text eol=lf
-templates/*.mjs text eol=lf
+templates/** text eol=lf

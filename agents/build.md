@@ -26,7 +26,7 @@ Run each, fix what it finds, re-run until it passes.
 4. **Lint** (warnings fail). Delete what an unused-code tool (knip) reports rather than ignoring it. Disable a rule only for a line where it's wrong, with a disable comment that gives the reason (`// oxlint-disable-next-line <rule> -- <reason>`).
 5. **Unit tests**. Fix the code for a real bug, the test for an intended change. If `CLAUDE.md` says new code comes with tests, missing tests for new helpers count as failures: write them.
 6. **Build**: the production build; fix errors and new warnings.
-7. **Smoke test** (if the project has one; local only). If `CLAUDE.md` says new endpoints and pages need smoke checks, add them (`git diff --stat origin/main` shows what's new).
+7. **Smoke test** (if the project has one; local only). If `CLAUDE.md` says new endpoints and pages need smoke checks, add them (`git diff --stat origin/main` shows what's new). Tests that read the database run on live data: refresh it first (see **Live data** below).
 8. **Any other step CI runs** (a functions bundle, a schema check, ...), as `CLAUDE.md` or the workflow describes it.
 9. **Gate**: the gate command end to end.
 10. **Commit and push** (only if step 9 passed with nothing changed since), below.
@@ -36,7 +36,8 @@ Run each, fix what it finds, re-run until it passes.
 ## Rules
 
 - Keep each fix the smallest one that follows `CLAUDE.md` and, for UI, the `bootstrap` skill. Ask first when a fix changes what users see, the database, or an API's shape.
-- Nothing against production unless `CLAUDE.md` says so: no `--remote` database commands, no manual deploys (`wrangler pages deploy`), no live-site calls. Pushing to `main` is how changes ship, when CI deploys.
+- Nothing written to production unless `CLAUDE.md` says so: no `--remote` database changes (`INSERT`/`UPDATE`/`DELETE`, `migrations apply --remote`), no manual deploys (`wrangler pages deploy`), no writes to the live site. Pushing to `main` is how changes ship, when CI deploys. Reading production to copy it locally (below) is fine.
+- **Live data**: if the project has a database, every test run that reads it (smoke, e2e, Playwright screenshots) starts from a fresh copy of production, never seeded sample data or a stale local copy. Run the project's pull script first (usually `npm run db:pull`): it exports production (read-only), moves the local database aside as a backup, imports the export into a fresh local database and applies any local migrations, and copies files the pages show (photos in R2) the same way. If the project has a database but no pull script, copy crew's: `${CLAUDE_PLUGIN_ROOT}/templates/scripts/db-pull.mjs` unchanged to `scripts/`, its `db-pull.json` filled in for the project (`tablePrefix` when the database is shared), a `"db:pull": "node scripts/db-pull.mjs"` script, `/database/downloads/` in `.gitignore`; add it to `CLAUDE.md` and say so. Stop the local dev server first, since it holds the database open. Downloads hold personal data: keep them gitignored.
 - **Database migrations**: if the change adds a migration that isn't on production yet, follow `CLAUDE.md`'s deployment rules for it exactly (some projects apply it just before the push, after the gate passes). If `CLAUDE.md` has no rule and the pushed code depends on the migration, commit but don't push: report the command the user must run, and push once they say it's done.
 
 ## Committing and pushing

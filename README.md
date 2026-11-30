@@ -74,6 +74,7 @@ The agents and skill are generic. Each project keeps its own details:
 
 - **`CLAUDE.md`**: stack, conventions, and the commands. The `build` agent looks for a **Checks** section (else the commands section, then `package.json` scripts, then the CI workflow): the gate command that runs everything (e.g. `npm run check`) and the single steps. Deployment and migration rules go here too. `CLAUDE.md` always wins over the plugin.
 - **`.claude/theme.md`**: theme values (type scale, colours, buttons, radii, shadows), shared components, allowed exceptions and the known UI backlog. Start from [`skills/bootstrap/theme-template.md`](skills/bootstrap/theme-template.md).
+- **A pull script** (`npm run db:pull`) when the project has a database: it replaces the local database (and files such as photos) with a fresh copy of production, read-only on production. Tests and screenshots always run on live data, never seeded samples; `build` writes the script if it's missing.
 - **Playwright screenshots** (for `screenshots`): each run writes `e2e-screenshots-latest/<device>/`, a changed page replaces its committed `e2e/screenshots/<device>/` copy, the old one goes to `e2e-screenshots-previous/<device>/` and the change in red to `e2e-screenshots-diff/<device>/`.
 - **Project-only agents** (API, database, ...) stay in the project's `.claude/agents/`.
 
@@ -101,6 +102,30 @@ Committing `enabledPlugins` doesn't install the plugin: each machine still runs 
 ```
 
 Also say in the project's `CLAUDE.md` that the `crew:*` agents come from this plugin, so Claude asks for the install instead of recreating them.
+
+## Templates
+
+Shared code baselines, copied into a project unchanged. Each comes with one small settings file that holds everything project-specific, so updating a project to the newest baseline is copying the shared files again.
+
+### Playwright screenshots: [`templates/e2e/`](templates/e2e/) and [`templates/playwright.config.ts`](templates/playwright.config.ts)
+
+Every page in a real browser (iPhone 15 in WebKit, light and dark), each one checked for console errors, failed requests, sideways scrolling, tap targets under 24px (under 44px noted) and broken images, then screenshotted full page. A screenshot replaces the committed `e2e/screenshots/<device>/<page>.png` only when the layout changed (a new size or over 1% of pixels); the old one goes to `e2e-screenshots-previous/` and the change in red to `e2e-screenshots-diff/`, for `crew:screenshots` to compare. Pages are found from `src/app`, so a new page is tested without listing it.
+
+Settings: `e2e/project.ts` (port, who to sign in as, queries and tabs that are screens of their own, live-data screens, bindings for the test server). To set up a project:
+
+1. Copy `templates/e2e/*` to `e2e/` and `templates/playwright.config.ts` to the root; fill in `e2e/project.ts`.
+2. `npm install -D @playwright/test pixelmatch pngjs @types/pngjs`, then `npx playwright install webkit`.
+3. Scripts: `"e2e": "npm run db:pull && playwright test"`. Gitignore `/e2e-screenshots-latest/`, `/e2e-screenshots-previous/`, `/e2e-screenshots-diff/`, `/test-results/`.
+4. Add `e2e/` to knip's `entry` (`e2e/**/*.spec.mts`) and `project`, and allow `console` and `await` in loops there in oxlint's overrides.
+5. `npm run build`, then `npm run e2e`.
+
+It assumes a Next.js static export served by `wrangler pages dev` and a `session` cookie of `base64url({ email, exp })` plus its HMAC-SHA256 under `SESSION_SECRET` (`sessionToken()` in `e2e/server.ts`).
+
+### Live data: [`templates/scripts/db-pull.mjs`](templates/scripts/db-pull.mjs)
+
+`npm run db:pull` replaces the local D1 database, and the R2 files its pages show, with a fresh copy of production: it exports production (read-only), moves the local copies aside to `d1-backup` and `r2-backup`, imports into a fresh database, applies local migrations, then copies the listed R2 objects. Tests and screenshots always run on this, never on seeded samples.
+
+Settings: `scripts/db-pull.json` (the database name, a `tablePrefix` when the database is shared with other projects, and the R2 buckets with a query listing the keys to copy). Add `"db:pull": "node scripts/db-pull.mjs"` and gitignore `/database/downloads/` (personal data).
 
 ## Commit identity hooks
 
