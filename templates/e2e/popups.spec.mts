@@ -28,9 +28,15 @@ import { sessionToken } from "./server";
 /** Bootstrap's md breakpoint: narrower is the phone layout. */
 const MD = 768;
 
-/** The first button with this name (exact, or matching the pattern). */
+/**
+ * The first visible button with this name (exact, or matching the pattern):
+ * a layout can keep a hidden copy for another screen size.
+ */
 const button = (page: Page, name: string | RegExp) =>
-  page.getByRole("button", { name, exact: typeof name === "string" }).first();
+  page
+    .getByRole("button", { name, exact: typeof name === "string" })
+    .filter({ visible: true })
+    .first();
 
 /** Waits until the box stops moving (the popup has slid into place). */
 async function settled(page: Page, box: Locator) {

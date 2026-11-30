@@ -26,26 +26,27 @@ What crew's partials give every project that imports them, unless its `.claude/t
 
 - **Type.** Poppins only (layout.tsx loads 400, 600, 700; `<code>` too), line height 1.4 for headings and 1.6 for body. Five sizes, each pinned so Bootstrap computes no others:
 
-  | Use                              | Markup                            | Token                    | Size | Weight |
-  | -------------------------------- | --------------------------------- | ------------------------ | ---- | ------ |
-  | Page title (one per page)        | `<h1>`                            | `var(--font-size-h1)`    | 20px | 700    |
-  | Section title                    | `<h2>`, `.h2`                     | `var(--font-size-h2)`    | 18px | 600    |
-  | Card title                       | `<h3>`, `.h3`                     | `var(--font-size-h3)`    | 16px | 600    |
-  | Key figure                       | `fs-4` / `fs-5` + `fw-bold`       |                          | 18 / 16px | 700 |
-  | Body, placeholders               | default                           | `var(--font-size-body)`  | 14px | 400    |
-  | Small, meta, badges              | `<small>`, `.small`, `.badge`     | `var(--font-size-small)` | 12px | 400    |
-  | Buttons                          | `.btn` (`btn-sm` 12, `btn-lg` 16) |                          | 14px | 700    |
-  | Typed or opened fields           | `.form-control`, `.form-select`   | `var(--font-size-input)` | 16px | 400    |
-  | Icon glyphs only                 |                                   | `var(--font-size-icon-lg)` | 32px |      |
+  | Use                       | Markup                            | Token                      | Size      | Weight |
+  | ------------------------- | --------------------------------- | -------------------------- | --------- | ------ |
+  | Page title (one per page) | `<h1>`                            | `var(--font-size-h1)`      | 20px      | 700    |
+  | Section title             | `<h2>`, `.h2`                     | `var(--font-size-h2)`      | 18px      | 600    |
+  | Card title                | `<h3>`, `.h3`                     | `var(--font-size-h3)`      | 16px      | 600    |
+  | Key figure                | `fs-4` / `fs-5` + `fw-bold`       |                            | 18 / 16px | 700    |
+  | Body, placeholders        | default                           | `var(--font-size-body)`    | 14px      | 400    |
+  | Small, meta, badges       | `<small>`, `.small`, `.badge`     | `var(--font-size-small)`   | 12px      | 400    |
+  | Buttons                   | `.btn` (`btn-sm` 12, `btn-lg` 16) |                            | 14px      | 700    |
+  | Typed or opened fields    | `.form-control`, `.form-select`   | `var(--font-size-input)`   | 16px      | 400    |
+  | Icon glyphs only          |                                   | `var(--font-size-icon-lg)` | 32px      |        |
 
   Token names mean the same thing in every project: `small` is 12px and `body` 14px everywhere; a project with a larger scale of its own keeps those two and lists its other tokens in `.claude/theme.md`. `h1` has -0.01em letter-spacing; `.tabular-nums` lines up money and counts.
+
 - **Buttons.** `btn-primary` (one per group), `btn-outline-secondary`, `btn-soft` (a faint tint of the text colour, no border: the primary's neighbours) and `btn-danger-soft` (soft red: every Delete and Logout). Disabled soft buttons are plain grey at full strength. `btn-touch` keeps a `btn-sm` in a list row at least 36px tall and 3.5rem wide (44px on touch screens). Every `.btn`, `.nav-link`, `.page-link` and `.list-group-item-action` shrinks to 0.94 while pressed (rows 0.98) and springs back; buttons and page links lift 1px under a mouse.
 - **Corners:** `$border-radius-sm` 6px, `$border-radius` 8px (buttons, inputs), `-lg` 12px; cards, menus and toasts 12px; dialogs and sheets 16px. Pills (`rounded-pill`) for chips and the account button.
 - **Cards:** plain `.card` already has radius, border and `var(--bs-box-shadow-sm)`; padding is Bootstrap's 16px. A whole-card link adds `card-interactive` (lifts with a bigger shadow under a mouse, focus ring on its link). Something empty or not due yet steps back: transparent, dashed border, no shadow.
 - **Shadows:** soft layered `$box-shadow-sm` (cards, chips, search box, stuck toolbar), `$box-shadow` (hovered cards) and `$box-shadow-lg` (dropdowns, toasts, dialogs), deeper in dark mode. Use `shadow-*` or `var(--bs-box-shadow*)`.
 - **Spacing:** Bootstrap's scale, `1` 4px, `2` 8px, `3` 16px, `4` 24px; `5` (48px) only for large empty states; 12px in a module is `0.75rem`.
 - **Status colours:** success `#16A34A`, danger `#DC2626`, warning `#F59E0B`, info `#2563EB`, with soft backgrounds and darker text-on-soft colours; dark mode derives its own.
-- **Layout:** `.container` up to 1200px, its gutters clear a landscape iPhone's notch (`env(safe-area-inset-*)`); the page background is `--bs-tertiary-bg`, surfaces `--bs-body-bg`; `scrollbar-gutter: stable`. On touch screens switches are 44 × 24px and check labels at least 24px tall.
+- **Layout:** `.container` up to 1200px, its gutters clear a landscape iPhone's notch (`env(safe-area-inset-*)`); the page background is `--bs-tertiary-bg`, surfaces `--bs-body-bg`; `scrollbar-gutter: stable`. Every target is at least 24px on every screen (WCAG's minimum for any pointer, checked by the e2e tests): switches are 44 × 24px, check labels and text-only buttons (`btn p-0`) at least 24px tall.
 
 ## Rules
 

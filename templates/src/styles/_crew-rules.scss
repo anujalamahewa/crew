@@ -232,26 +232,33 @@ h1,
   }
 }
 
-// Touch screens: a switch the size of a thumb (44 × 24px, near iOS's own)
-// rather than Bootstrap's 32 × 16, with its label's indent to match. A
-// checkbox's or radio's label is at least 24px tall (WCAG's smallest target,
-// checked by e2e/checks.ts): the box and its words are what a finger hits.
-@media (pointer: coarse) {
-  .form-check-label {
-    display: inline-block;
-    min-height: 1.5rem;
-  }
+// Every target is at least 24px, WCAG's smallest for any pointer (checked by
+// e2e/checks.ts), on every screen. A switch is the size of a thumb (44 × 24px,
+// near iOS's own) rather than Bootstrap's 32 × 16, with its label's indent to
+// match; a checkbox's or radio's label is at least 24px tall, since the box
+// and its words are what a finger or pointer hits.
+.form-check-label {
+  display: inline-block;
+  min-height: 1.5rem;
+}
 
-  .form-switch {
-    padding-left: 3.5rem;
-  }
+.form-switch {
+  padding-left: 3.5rem;
+}
 
-  .form-switch .form-check-input {
-    width: 2.75rem;
-    height: 1.5rem;
-    margin-top: 0;
-    margin-left: -3.5rem;
-  }
+.form-switch .form-check-input {
+  width: 2.75rem;
+  height: 1.5rem;
+  margin-top: 0;
+  margin-left: -3.5rem;
+}
+
+// A button that's only text (btn-link p-0, a name that opens a profile) is
+// at least 24px tall, its words centred in that height.
+.btn.p-0 {
+  min-height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
 }
 
 // iOS centres a date box's value; line it up with the other boxes.
