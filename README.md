@@ -26,12 +26,12 @@ crew fixes that by keeping one copy in one repo:
 
 ## What's in it
 
-| Name                | Kind  | What it does                                                                                                       |
-| ------------------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
-| `crew:build`        | agent | Runs every check CI runs (audit, format, types, lint, tests, build, smoke), fixes what fails, commits and pushes.  |
-| `crew:screenshots`  | agent | Compares the last Playwright run's changed screenshots and reports layout changes, ignoring data changes.         |
-| `crew:bootstrap`    | agent | Reviews UI changes against the bootstrap rules; fixes them when asked.                                            |
-| `crew:bootstrap`    | skill | Bootstrap 5.3 (Sass), Motion, light/dark, layout, accessibility and design rules for building UI.                 |
+| Name               | Kind  | What it does                                                                                                      |
+| ------------------ | ----- | ----------------------------------------------------------------------------------------------------------------- |
+| `crew:build`       | agent | Runs every check CI runs (audit, format, types, lint, tests, build, smoke), fixes what fails, commits and pushes. |
+| `crew:screenshots` | agent | Compares the last Playwright run's changed screenshots and reports layout changes, ignoring data changes.         |
+| `crew:bootstrap`   | agent | Reviews UI changes against the bootstrap rules; fixes them when asked.                                            |
+| `crew:bootstrap`   | skill | Bootstrap 5.3 (Sass), Motion, light/dark, layout, accessibility and design rules for building UI.                 |
 
 Built for Next.js (static export) + React + Bootstrap 5.3 from Sass + Motion, used mostly on phones.
 
@@ -80,20 +80,20 @@ The agents and skill are generic. Each project keeps its own details:
 
 A project agent with the same name as a crew agent is a separate agent (`build` vs `crew:build`), so remove the project's copy when switching to the plugin.
 
-### Local test ports
+### Local ports
 
-The projects on my machine share ports 8790–8795, each with its own, so their test servers can run at the same time. They're the ports the Google Maps browser key and playground's Google sign-in client allow (exact `http://127.0.0.1:<port>` redirect URIs, so open those servers at `127.0.0.1`, not `localhost`):
+Every project on my machine has its own port in 8790–8795, so they can all run at once without one project's pages reaching another's API. They're the only local addresses the Google sign-in client and the Maps browser key allow (exact `http://127.0.0.1:<port>/api/auth/callback` redirect URIs), so every local server, `npm run dev` included, listens on `127.0.0.1` and is opened at `127.0.0.1`, never `localhost`. A project's dev and test servers share its port, so stop `npm run dev` before a smoke or e2e run.
 
-| Port      | Project                                                        |
-| --------- | -------------------------------------------------------------- |
-| 8790      | playground: smoke and e2e server                               |
-| 8791      | playground: the smoke test's fake Telegram, Resend and weather |
-| 8792      | where-is-ashani: e2e server                                    |
-| 8793      | anuja-lamahewa-app: smoke and e2e server on `out/`             |
-| 8794      | where-is-jess: e2e server on `out/`                            |
-| 8795      | spare (exploring with an extra `wrangler pages dev`)           |
+| Port | Project                                                           | `dev:api` (internal) |
+| ---- | ----------------------------------------------------------------- | -------------------- |
+| 8790 | playground: `npm run dev`, smoke and e2e server                   | 8788                 |
+| 8791 | playground: the smoke test's fake Telegram, Resend and weather    |                      |
+| 8792 | where-is-ashani: `npm run dev` and e2e server                     | 8781                 |
+| 8793 | anuja-lamahewa-app: `npm run dev`, smoke and e2e server on `out/` | (no API)             |
+| 8794 | where-is-jess: `npm run dev` and e2e server on `out/`             | 8782                 |
+| 8795 | spare (exploring with an extra `wrangler pages dev`)              |                      |
 
-A project's `e2e/project.ts` sets its `PORT`. `npm run dev` stays on 3000 and `dev:api` on 8788.
+A project sets its port in `package.json` (`"dev": "next dev -H 127.0.0.1 -p <port>"`) and `e2e/project.ts` (`PORT`). `next dev` proxies `/api` to the project's own `wrangler pages dev` (`dev:api` in `package.json`, the proxy in `next.config.ts`); that port is only used inside the machine, so it isn't in Google's lists. A new project takes the spare port, and its URI goes into the Google client first.
 
 ### Warn when crew isn't installed, or a copied file drifts
 
