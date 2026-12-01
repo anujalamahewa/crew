@@ -90,7 +90,8 @@ The projects on my machine share ports 8790–8795, each with its own, so their 
 | 8791      | playground: the smoke test's fake Telegram, Resend and weather |
 | 8792      | where-is-ashani: e2e server                                    |
 | 8793      | anuja-lamahewa-app: smoke and e2e server on `out/`             |
-| 8794–8795 | spare (exploring with an extra `wrangler pages dev`)           |
+| 8794      | where-is-jess: e2e server on `out/`                            |
+| 8795      | spare (exploring with an extra `wrangler pages dev`)           |
 
 A project's `e2e/project.ts` sets its `PORT`. `npm run dev` stays on 3000 and `dev:api` on 8788.
 
