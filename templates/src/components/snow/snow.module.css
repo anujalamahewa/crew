@@ -1,0 +1,35 @@
+/* Over the whole screen, above the page; taps pass through it. z-index 1020 is
+   Bootstrap's sticky layer: above sticky bars, under dropdowns and modals.
+   The canvas reads its colours from these variables (snow.tsx). */
+.snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1020;
+
+  /* Light: blue-grey flakes and a pale pile with an edge, to show on white. */
+  --snow-flake: #8fa6c4;
+  --snow-pile: rgba(226, 234, 245, 0.95);
+  --snow-edge: rgba(150, 172, 200, 0.8);
+  --snow-melt: rgba(170, 198, 240, 0.6);
+}
+
+/* Dark: white flakes and pile; the pile turns icy blue as it melts. */
+:global([data-bs-theme="dark"]) .snow {
+  --snow-flake: #fff;
+  --snow-pile: rgba(248, 246, 255, 0.92);
+  --snow-edge: transparent;
+  --snow-melt: rgba(196, 214, 255, 0.55);
+}
+
+/* Sites that follow the system with no data-bs-theme on <html>. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-bs-theme])) .snow {
+    --snow-flake: #fff;
+    --snow-pile: rgba(248, 246, 255, 0.92);
+    --snow-edge: transparent;
+    --snow-melt: rgba(196, 214, 255, 0.55);
+  }
+}

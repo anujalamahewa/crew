@@ -49,6 +49,7 @@ Shared components in `src/components/` to reuse before writing markup (rule 2), 
 - `<Tabs>`: between sub-pages
 - `<EmptyState>`, `<LoadError>`, `<Skeleton>`: list states
 - Icons in `src/components/icons/icons.tsx`: inline SVGs with `currentColor`
+- `<Snow>` (`src/components/snow/`, from crew's templates): December snow piling on the footer, off under reduced motion. Its looping animation and the `--snow-*` colours in `snow.module.css` are allowed exceptions (rules 5 and 11).
 
 ## Motion
 

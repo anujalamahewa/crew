@@ -149,6 +149,10 @@ The security-critical part of Google sign-in on Pages Functions, so a fix reache
 
 A project keeps who may sign in and what they may open: its callback decides whether `finishSignIn()`'s email gets a session, and its own check runs on every request (playground: page access in D1; where-is-ashani: an admin list). Add `src/lib/sign-in/*.ts` to knip's `entry`, so the exports a project doesn't use aren't reported.
 
+### December snow: [`templates/src/components/snow/`](templates/src/components/snow/)
+
+`<Snow groundId="site-footer" meltAt={14} />` in the root layout: snow on a fixed canvas over the page (taps pass through) that piles up on the bottom edge of the element with id `groundId` (the footer) while that edge is on screen, and melts away once the pile reaches `meltAt` px (default 28), then builds again. Give the footer at least `meltAt` of bottom padding so the pile stays under its text. It runs in December only (1 Dec 00:00 to 31 Dec 24:00, the visitor's local time, every year) and never under reduced motion, so screenshots don't change. Colours are `--snow-*` variables in `snow.module.css`: light, dark (`data-bs-theme="dark"`, or the system setting when `<html>` has no `data-bs-theme`). Copy both files; the check-crew hook keeps them in step.
+
 ### Repo checks: [`templates/scripts/repo/`](templates/scripts/repo/)
 
 - `check-repo.mjs` (`npm run lint:repo`): empty files, folders and config variables, CSS Module classes defined but unused or used but undefined (re-exports followed), raw font sizes in modules and inline styles, form fields under 16px. A file that must use raw sizes says `check-repo: raw font sizes allowed` in a comment.
