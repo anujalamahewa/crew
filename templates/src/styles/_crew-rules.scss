@@ -5,23 +5,54 @@
 // Shared baseline from crew's templates: don't edit per project.
 
 // The type scale for CSS Modules and inline styles, which can't read Sass
-// variables: font-size: var(--font-size-h2). Built from the variables, so a
-// size changes in one place. scripts/repo/check-repo.mjs rejects any other
-// font-size there. A project adds its extra tokens (icons, display figures)
-// in its own :root.
+// variables: font-size: var(--font-size-title-md). Built from the variables, so
+// a size changes in one place. scripts/repo/check-repo.mjs rejects any other
+// font-size there. A project adds its extra tokens (icons) in its own :root.
+// Mobile first: title-md, title-lg and display are smaller below 768px
+// (Bootstrap's md). h1/h2/h3 are aliases of title-lg/md/sm.
 :root {
-  --font-size-small: #{$small-font-size}; // 12px
-  --font-size-body: #{$font-size-base}; // 14px
-  --font-size-h3: #{$h3-font-size}; // 16px
-  --font-size-h2: #{$h2-font-size}; // 18px
-  --font-size-h1: #{$h1-font-size}; // 20px
+  --font-size-caption: 0.75rem; // 12px: dates, badges, footer
+  --font-size-small: #{$font-size-sm}; // 14px: menu, breadcrumbs, labels, secondary buttons
+  --font-size-body: #{$font-size-base}; // 16px: every paragraph and bullet
+  --font-size-lead: #{$lead-font-size}; // 18px: tagline, intro paragraph
+  --font-size-title-sm: #{$h3-font-size}; // 20px: job and card titles, subsections
+  --font-size-title-md: 1.25rem; // 20px (24px from 768px): section headings
+  --font-size-title-lg: 1.875rem; // 30px (36px from 768px): page title
+  --font-size-display: 2.25rem; // 36px (48px from 768px): homepage name only
+  --font-size-h1: var(--font-size-title-lg);
+  --font-size-h2: var(--font-size-title-md);
+  --font-size-h3: var(--font-size-title-sm);
+  --line-height-body: #{$line-height-base}; // 1.6
+  --line-height-heading: #{$headings-line-height}; // 1.2
   // Text boxes and dropdowns: never smaller, or iPhones zoom in on focus.
   --font-size-input: #{$input-font-size}; // 16px
   --font-size-icon-lg: #{$icon-font-size-lg}; // 32px
 }
 
-// Placeholders are body size like other text; what's typed stays 16px, so
-// iPhones don't zoom on focus.
+@include media-breakpoint-up(md) {
+  :root {
+    --font-size-title-md: #{$h2-font-size}; // 24px
+    --font-size-title-lg: #{$h1-font-size}; // 36px
+    --font-size-display: #{$display-font-size}; // 48px
+  }
+}
+
+h1,
+.h1 {
+  font-size: var(--font-size-title-lg);
+}
+
+h2,
+.h2 {
+  font-size: var(--font-size-title-md);
+}
+
+h3,
+.h3 {
+  font-size: var(--font-size-title-sm);
+}
+
+// Placeholders are body size like other text, the same as what's typed.
 .form-control::placeholder {
   font-size: $font-size-base;
 }

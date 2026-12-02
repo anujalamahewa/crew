@@ -190,7 +190,7 @@ for (const file of files.filter((f) => /\.(module\.css|tsx|jsx)$/.test(f))) {
 // Form fields stay at least 16px: iPhones zoom the page into any smaller field
 // when it's focused. Flags a module class that sets 12/14px and is used on a
 // form-control / form-select, or a rule aimed at input/select/textarea.
-const SMALL = /font-size\s*:\s*var\(--font-size-(small|body)\)/;
+const SMALL = /font-size\s*:\s*var\(--font-size-(caption|small)\)/;
 for (const css of modules) {
   const text = readFileSync(join(root, css), "utf8").replace(
     /\/\*[\s\S]*?\*\//g,

@@ -19,7 +19,7 @@ This project's part of the `crew:bootstrap` skill (from the [crew](https://githu
 
 ## Typography
 
-The shared scale. <Extra tokens, if any, e.g. `var(--font-size-display)` 40px for the homepage countdown only.>
+The shared scale. <Extra tokens, if any, e.g. a countdown figure token for the homepage only; crew already has `display` (48px, phone 36px) for a homepage name.>
 
 ## Colours
 
