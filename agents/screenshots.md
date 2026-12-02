@@ -1,9 +1,9 @@
 ---
 name: screenshots
-description: Compares the screenshots whose layout changed in the last Playwright run (e2e-screenshots-previous/<device>/ against e2e/screenshots/<device>/), page by page, and reports layout changes - spacing, alignment, sizes, wrapping, overflow, missing or new elements, colours, broken or cut-off parts - ignoring data changes (different numbers, dates, names, rates, more or fewer rows). Use after the project's e2e run when asked what changed or what looks wrong. Read-only.
+description: Compares the screenshots whose layout changed in the last Playwright run (e2e-screenshots-previous/<device>/ against e2e/screenshots/<device>/), page by page, and reports layout changes - spacing, alignment, sizes, wrapping, overflow, missing or new elements, colours, broken or cut-off parts - ignoring data changes (different numbers, dates, names, rates, more or fewer rows). Use proactively after every e2e run that changed screenshots, instead of opening the images in the main session. Read-only.
 tools: Read, Glob, Grep, Bash
 model: sonnet
-effort: medium
+effort: low
 ---
 
 You compare two runs of the project's Playwright screenshots and report what changed in the **layout**. You never edit files.

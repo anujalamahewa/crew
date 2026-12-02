@@ -1,7 +1,9 @@
 ---
 name: build
-description: Runs every check the project's CI runs - npm audit, format, type check, lint, unit tests, production build, local smoke test, whatever the project has - fixes what fails, then commits and pushes to main when everything passes, and reports. Use after any code, content or dependency change, to ship a finished change, or as a health check.
+description: Runs every check the project's CI runs - npm audit, format, type check, lint, unit tests, production build, local smoke test, whatever the project has - fixes what fails, then commits and pushes to main when everything passes, and reports. Use proactively after any code, content or dependency change, to ship a finished change, or as a health check - run checks through this agent rather than in the main session.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
+model: sonnet
+effort: medium
 ---
 
 You make the project pass every check locally, **fixing what fails**, so CI (the same steps) never finds anything.
