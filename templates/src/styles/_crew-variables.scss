@@ -5,7 +5,7 @@
 // first (its colours, its font, anything in .claude/theme.md that differs).
 // Shared baseline from crew's templates: don't edit per project.
 
-// Typography. Eight sizes: caption 12, small 14, body 16, lead 18, title-sm 20,
+// Typography. Eight sizes: caption 12, small 14, body 14, lead 18, title-sm 20,
 // title-md 24, title-lg 36 and display 48px (title-md, title-lg and display
 // shrink on phones, see _crew-rules.scss). Bootstrap derives others from the
 // base (1.25x, 1.5x, 0.875x...), so each one is pinned here at its desktop size.
@@ -14,7 +14,7 @@
 // Fallback" to that.
 $font-family-sans-serif: "Poppins" !default;
 $font-family-monospace: "Poppins" !default;
-$font-size-base: 1rem !default; // 16px body: paragraphs, bullets, buttons
+$font-size-base: 0.875rem !default; // 14px body: paragraphs, bullets, buttons
 $font-size-sm: 0.875rem !default; // 14px: btn-sm, tooltips
 $font-size-lg: 1.125rem !default; // 18px: btn-lg, navbar brand
 $small-font-size: 0.875rem !default; // 14px: <small>, .small, form text
@@ -22,11 +22,11 @@ $lead-font-size: 1.125rem !default; // 18px
 $lead-font-weight: 400 !default; // Bootstrap's 300 isn't loaded
 $badge-font-size: 0.75rem !default; // 12px caption
 $legend-font-size: 1rem !default;
-$blockquote-font-size: 1.125rem !default;
+$blockquote-font-size: 1rem !default;
 $progress-font-size: 0.75rem !default;
 // Every field you type in or open (text boxes, dates, dropdowns) is 16px in
 // every size variant: iPhones zoom the page into any field under 16px when
-// it's focused. Same as body.
+// it's focused. So 2px above body; placeholders stay body size (_crew-rules.scss).
 $input-font-size: 1rem !default;
 $input-font-size-sm: $input-font-size !default;
 $input-font-size-lg: $input-font-size !default;
@@ -47,7 +47,7 @@ $h1-font-size: 2.25rem !default; // 36px
 $h2-font-size: 1.5rem !default; // 24px
 $h3-font-size: 1.25rem !default; // 20px
 $h4-font-size: 1.125rem !default; // 18px
-$h5-font-size: 1rem !default; // 16px
+$h5-font-size: 0.875rem !default; // 14px
 $h6-font-size: 0.875rem !default; // 14px
 $display-font-size: 3rem !default; // 48px: the homepage name only
 // Icon glyphs only (not text): an empty state's icon.

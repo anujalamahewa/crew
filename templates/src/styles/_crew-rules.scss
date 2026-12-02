@@ -12,8 +12,8 @@
 // (Bootstrap's md). h1/h2/h3 are aliases of title-lg/md/sm.
 :root {
   --font-size-caption: 0.75rem; // 12px: dates, badges, footer
-  --font-size-small: #{$font-size-sm}; // 14px: menu, breadcrumbs, labels, secondary buttons
-  --font-size-body: #{$font-size-base}; // 16px: every paragraph and bullet
+  --font-size-small: #{$font-size-sm}; // 14px: menu, breadcrumbs, labels (same as body: tell them apart by colour or weight)
+  --font-size-body: #{$font-size-base}; // 14px: every paragraph and bullet
   --font-size-lead: #{$lead-font-size}; // 18px: tagline, intro paragraph
   --font-size-title-sm: #{$h3-font-size}; // 20px: job and card titles, subsections
   --font-size-title-md: 1.25rem; // 20px (24px from 768px): section headings
@@ -52,7 +52,8 @@ h3,
   font-size: var(--font-size-title-sm);
 }
 
-// Placeholders are body size like other text, the same as what's typed.
+// Placeholders are body size like other text; what's typed stays 16px, so
+// iPhones don't zoom on focus.
 .form-control::placeholder {
   font-size: $font-size-base;
 }

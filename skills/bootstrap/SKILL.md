@@ -24,22 +24,22 @@ Shared rules for Next.js projects styled with Bootstrap 5.3 from Sass, used most
 
 What crew's partials give every project that imports them, unless its `.claude/theme.md` says otherwise:
 
-- **Type.** Poppins only (layout.tsx loads 400, 600, 700; `<code>` too), line height 1.6 for body sizes and 1.2 for headings. Eight sizes, each pinned so Bootstrap computes no others. The same kind of text gets the same size on every page, and body text never shrinks on phones:
+- **Type.** Poppins only (layout.tsx loads 400, 600, 700; `<code>` too), line height 1.6 for body sizes and 1.2 for headings. Eight sizes, each pinned so Bootstrap computes no others. The same kind of text gets the same size on every page, body text is 14px and never shrinks on phones (`small` is the same 14px: tell secondary text apart by colour or weight):
 
-  | Token (`var(--font-size-*)`) | Size (phone)  | Use                                                                | Weight |
-  | ---------------------------- | ------------- | ------------------------------------------------------------------ | ------ |
-  | `caption`                    | 12px          | dates, badges, footer                                              | 400    |
-  | `small`                      | 14px          | menu, breadcrumbs, labels like "Talk · date", secondary buttons    | 400    |
-  | `body`                       | 16px          | every paragraph and bullet, buttons, placeholders                  | 400    |
-  | `lead`                       | 18px          | tagline, intro paragraph under a page title                        | 400    |
-  | `title-sm` (`h3`)            | 20px          | job and card titles, titles in lists, subsection headings          | 600    |
-  | `title-md` (`h2`)            | 24px (20px)   | section headings; never smaller than the titles inside the section | 600    |
-  | `title-lg` (`h1`)            | 36px (30px)   | page title, one per page, the same on every page                   | 700    |
-  | `display`                    | 48px (36px)   | the homepage name only (no markup default: set it in the module)   |        |
-  | `input`                      | 16px          | `.form-control`, `.form-select` (same as body)                     | 400    |
-  | `icon-lg`                    | 32px          | icon glyphs only                                                   |        |
+  | Token (`var(--font-size-*)`) | Size (phone) | Use                                                                 | Weight |
+  | ---------------------------- | ------------ | ------------------------------------------------------------------- | ------ |
+  | `caption`                    | 12px         | dates, badges, footer                                               | 400    |
+  | `small`                      | 14px         | menu, breadcrumbs, labels like "Talk · date", secondary buttons     | 400    |
+  | `body`                       | 14px         | every paragraph and bullet, buttons, placeholders                   | 400    |
+  | `lead`                       | 18px         | tagline, intro paragraph under a page title                         | 400    |
+  | `title-sm` (`h3`)            | 20px         | job and card titles, titles in lists, subsection headings           | 600    |
+  | `title-md` (`h2`)            | 24px (20px)  | section headings; never smaller than the titles inside the section  | 600    |
+  | `title-lg` (`h1`)            | 36px (30px)  | page title, one per page, the same on every page                    | 700    |
+  | `display`                    | 48px (36px)  | the homepage name only (no markup default: set it in the module)    |        |
+  | `input`                      | 16px         | `.form-control`, `.form-select` (typed text, so iPhones don't zoom) | 400    |
+  | `icon-lg`                    | 32px         | icon glyphs only                                                    |        |
 
-  `h1`/`h2`/`h3` render at `title-lg`/`title-md`/`title-sm` (`.h1`-`.h3` too); `h4` is 18px, `h5` 16, `h6` 14; `fs-4` / `fs-5` (18 / 16px) with `fw-bold` for key figures. `.btn` is body (`btn-sm` 14, `btn-lg` 18), `<small>` / `.small` 14, `.badge` 12. The phone sizes apply below 768px. `--line-height-body` and `--line-height-heading` exist for modules; set no other line heights on text. `h1` has -0.01em letter-spacing; `.tabular-nums` lines up money and counts.
+  `h1`/`h2`/`h3` render at `title-lg`/`title-md`/`title-sm` (`.h1`-`.h3` too); `h4` is 18px, `h5` 14, `h6` 14; `fs-4` (18px) / `fs-5` (14px) with `fw-bold` for key figures. `.btn` is body (`btn-sm` 14, `btn-lg` 18), `<small>` / `.small` 14, `.badge` 12. The phone sizes apply below 768px. `--line-height-body` and `--line-height-heading` exist for modules; set no other line heights on text. `h1` has -0.01em letter-spacing; `.tabular-nums` lines up money and counts.
 
 - **Buttons.** `btn-primary` (one per group), `btn-outline-secondary`, `btn-soft` (a faint tint of the text colour, no border: the primary's neighbours) and `btn-danger-soft` (soft red: every Delete and Logout). Disabled soft buttons are plain grey at full strength. `btn-touch` keeps a `btn-sm` in a list row at least 36px tall and 3.5rem wide (44px on touch screens). Every `.btn`, `.nav-link`, `.page-link` and `.list-group-item-action` shrinks to 0.94 while pressed (rows 0.98) and springs back; buttons and page links lift 1px under a mouse.
 - **Corners:** `$border-radius-sm` 6px, `$border-radius` 8px (buttons, inputs), `-lg` 12px; cards, menus and toasts 12px; dialogs and sheets 16px. Pills (`rounded-pill`) for chips and the account button.
