@@ -4,7 +4,13 @@
 // This is crew's starting point: copy it to e2e/project.ts and fill it in.
 
 import type { Page, Project } from "@playwright/test";
-import { DESKTOP, IPAD, PHONE, PHONE_LANDSCAPE } from "./devices";
+import {
+  DESKTOP,
+  IPAD,
+  IPAD_LANDSCAPE,
+  PHONE,
+  PHONE_LANDSCAPE,
+} from "./devices";
 import type { Popup, Server } from "./types";
 
 /** Port of the local test server (wrangler pages dev on out/). */
@@ -13,21 +19,20 @@ export const PORT = 8790;
 /**
  * The devices every test runs on (Playwright projects; each name is a
  * screenshot folder). Visitors are on iPhone and iPad (Safari), so those run
- * in WebKit. mobile-landscape runs only the popups (a sheet's title, fields
- * and buttons must fit in 352px of height); pages just reflow wider.
+ * in WebKit. Phones and iPads run every page and popup in portrait and on
+ * their side: iOS Safari can't lock the orientation, and on its side a phone
+ * has only 352px of height (a sheet's title, fields and buttons must fit).
+ * Desktop is landscape only.
  */
 export const DEVICES: Project[] = [
   { name: "mobile", use: { ...PHONE } },
-  {
-    name: "mobile-landscape",
-    use: { ...PHONE_LANDSCAPE },
-    testMatch: "popups.spec.mts",
-  },
+  { name: "mobile-landscape", use: { ...PHONE_LANDSCAPE } },
   {
     name: "mobile-dark",
     use: { ...PHONE, colorScheme: "dark" },
   },
   { name: "tablet", use: { ...IPAD } },
+  { name: "tablet-landscape", use: { ...IPAD_LANDSCAPE } },
   { name: "desktop", use: { ...DESKTOP } },
 ];
 

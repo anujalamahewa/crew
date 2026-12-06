@@ -1,7 +1,7 @@
 // Every kind of popup (POPUPS in e2e/project.ts), opened in a real browser
 // as SIGN_IN_AS, with a screenshot of the screen to review how it looks on
 // each device: the popup at the bottom on phones, centred on wider screens
-// (an iPhone on its side too: mobile-landscape runs only these). A popup is
+// (and on its side, phones and iPads: the -landscape projects). A popup is
 // only opened, never saved, so the database doesn't change. The screenshots
 // are kept like the pages' (e2e/screenshots.ts) as popup-<name>.png.
 // A popup is a Bootstrap modal (role="dialog" or "alertdialog") or a native

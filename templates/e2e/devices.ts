@@ -22,7 +22,22 @@ export const IPAD = {
   screen: { width: 820, height: 1180 },
 };
 
-/** A 1080p desktop in Chrome: 1920 × 1080. */
+/**
+ * The same iPad on its side: 1180 × 820. iOS Safari can't lock the
+ * orientation (no screen.orientation.lock; a manifest's only applies to a
+ * home-screen app), so every page has to work both ways.
+ */
+export const IPAD_LANDSCAPE = {
+  ...IPAD,
+  viewport: { width: 1180, height: 820 },
+  screen: { width: 1180, height: 820 },
+};
+
+/**
+ * A 1080p desktop in Chrome: 1920 × 1080. Landscape only: desktop monitors
+ * are almost never turned on their side, and a portrait desktop would only
+ * repeat the tablet layout.
+ */
 export const DESKTOP = {
   ...devices["Desktop Chrome"],
   viewport: { width: 1920, height: 1080 },
