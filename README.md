@@ -82,7 +82,7 @@ A project agent with the same name as a crew agent is a separate agent (`build` 
 
 ### Local ports
 
-Every project on my machine has its own port in 8790–8795, so they can all run at once without one project's pages reaching another's API. They're the only local addresses the Google sign-in client and the Maps browser key allow (exact `http://127.0.0.1:<port>/api/auth/callback` redirect URIs), so every local server, `npm run dev` included, listens on `127.0.0.1` and is opened at `127.0.0.1`, never `localhost`. A project's dev and test servers share its port, so stop `npm run dev` before a smoke or e2e run.
+Every project on my machine has its own port in 8790–8795, so they can all run at once without one project's pages reaching another's API. They're the only local addresses the Google sign-in client and the Maps browser key allow (exact `http://127.0.0.1:<port>/api/auth/callback` redirect URIs), so every local server, `npm run dev` included, listens on `127.0.0.1` and is opened at `127.0.0.1`, never `localhost`. A project's dev and test servers share its port, so stop `npm run dev` before a smoke or e2e run. If something already answers on the port when the e2e tests start, a public site (`SIGN_IN_AS` null) runs against it and leaves it running; a site with sign-in stops at once with an error, since that server doesn't know the run's `E2E_SECRET`.
 
 | Port | Project                                                           | `dev:api` (internal) |
 | ---- | ----------------------------------------------------------------- | -------------------- |

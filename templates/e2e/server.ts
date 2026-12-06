@@ -39,6 +39,25 @@ export function sessionToken(email: string) {
 }
 
 let server: ChildProcess | undefined;
+// wrangler's last output lines, quoted when it fails to start.
+let output: string[] = [];
+
+/** Whether anything answers HTTP at url (any status) within 2 s. */
+export async function answers(url: string) {
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(2000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const withOutput = (message: string) =>
+  new Error(
+    output.length
+      ? `${message}. wrangler said:\n${output.join("\n")}`
+      : message,
+  );
 
 export async function startServer() {
   if (!existsSync(join(root, "out", "index.html")))
@@ -61,10 +80,18 @@ export async function startServer() {
     ],
     { cwd: root, stdio: ["ignore", "pipe", "pipe"] },
   );
+  // Read both pipes: unread, a full pipe would stall wrangler.
+  output = [];
+  const keep = (chunk: Buffer) => {
+    output.push(...chunk.toString().split(/\r?\n/).filter(Boolean));
+    output = output.slice(-30);
+  };
+  server.stdout?.on("data", keep);
+  server.stderr?.on("data", keep);
   const url = `http://127.0.0.1:${PORT}/`;
   for (let i = 0; i < 120; i++) {
     if (server.exitCode !== null)
-      throw new Error(`wrangler pages dev exited (${server.exitCode})`);
+      throw withOutput(`wrangler pages dev exited (${server.exitCode})`);
     try {
       // oxlint-disable-next-line no-await-in-loop -- polls until it answers
       if ((await fetch(url)).ok) return;
@@ -74,7 +101,7 @@ export async function startServer() {
     // oxlint-disable-next-line no-await-in-loop -- waits between polls
     await new Promise((r) => setTimeout(r, 500));
   }
-  throw new Error(`The server didn't answer ${url} within 60 s`);
+  throw withOutput(`The server didn't answer ${url} within 60 s`);
 }
 
 export function stopServer() {
