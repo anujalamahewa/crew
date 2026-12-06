@@ -149,6 +149,14 @@ The security-critical part of Google sign-in on Pages Functions, so a fix reache
 
 A project keeps who may sign in and what they may open: its callback decides whether `finishSignIn()`'s email gets a session, and its own check runs on every request (playground: page access in D1; where-is-ashani: an admin list). Add `src/lib/sign-in/*.ts` to knip's `entry`, so the exports a project doesn't use aren't reported.
 
+### Admin sign-in and API helpers (where-is-ashani, where-is-jess)
+
+For a small site whose only sign-in is its admins'. Copy only the files the project uses; the check-crew hook keeps each copy in step.
+
+- [`templates/src/components/sign-in-card/sign-in-card.tsx`](templates/src/components/sign-in-card/sign-in-card.tsx): `<SignInCard next="/admin" notAdminMessage="…">why</SignInCard>`, the Google sign-in card for `/admin`. It shows the callback's `?auth_error=` once (`not_admin` shows `notAdminMessage`, which has a plain default; anything else "didn't finish") and takes it out of the URL.
+- [`templates/src/lib/use-json.ts`](templates/src/lib/use-json.ts): `useJson<T>(url, { refreshMs })` returns `[load, change]`: loading, error or ready, refreshed on the interval and when the tab comes back (only while it's visible), keeping the shown data when a refresh fails. Needs `getJson()` and `errorText()` from the project's `src/lib/client.ts`.
+- [`templates/src/lib/server/http.ts`](templates/src/lib/server/http.ts): `json()` (never cached) and `readBody()` (the JSON body as an object, or null) for Pages Functions.
+
 ### December snow: [`templates/src/components/snow/`](templates/src/components/snow/)
 
 `<Snow groundId="site-footer" meltAt={14} />` in the root layout: snow on a fixed canvas over the page (taps pass through) that piles up on the bottom edge of the element with id `groundId` (the footer) while that edge is on screen, and melts away once the pile reaches `meltAt` px (default 28), then builds again. Give the footer at least `meltAt` of bottom padding so the pile stays under its text. It runs in December only (1 Dec 00:00 to 31 Dec 24:00, the visitor's local time, every year) and never under reduced motion, so screenshots don't change. Colours are `--snow-*` variables in `snow.module.css`: light, dark (`data-bs-theme="dark"`, or the system setting when `<html>` has no `data-bs-theme`). Copy both files; the check-crew hook keeps them in step.
