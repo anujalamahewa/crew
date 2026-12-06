@@ -19,7 +19,7 @@ export default async function globalSetup() {
           "test server?). Stop it: the tests sign in with a secret only the " +
           "server they start knows.",
       );
-    console.log(
+    console.warn(
       `Using the server already running on ${url}, left running afterwards. ` +
         "If it's npm run dev, the tests check the dev build, not out/.",
     );
