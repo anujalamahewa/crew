@@ -46,7 +46,7 @@ Run each, fix what it finds, re-run until it passes.
 
 ## Committing and pushing
 
-Unless `CLAUDE.md` says to use branches or pull requests, work on `main` and push without asking once the gate passes.
+Unless `CLAUDE.md` says to use branches or pull requests, work on `main` and push without asking once the gate passes. Always push: the user doesn't need to say so. Only two things hold a push: a database migration production needs first (above), or a decision only the user can make (say what it is, and push once they answer).
 
 1. `git branch --show-current`. If not on `main`: commit there, `git checkout main`, `git merge <branch>` (stop on conflict), run the gate again.
 2. `git status`, `git diff --stat`. Never commit `.env*`, `.dev.vars`, `.wrangler/`, `out/`, `.next/`, anything `CLAUDE.md` says not to commit, or secrets. Leave out stray files and mention them.
