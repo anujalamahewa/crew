@@ -1,6 +1,6 @@
 ---
 name: build
-description: Runs every check the project's CI runs - npm audit, format, type check, lint, unit tests, production build, local smoke test, whatever the project has - fixes what fails, then commits and pushes to main when everything passes, and reports. Use proactively after any code, content or dependency change, to ship a finished change, or as a health check - run checks through this agent rather than in the main session.
+description: Runs every check the project's CI runs - npm audit, format, type check, lint, unit tests, production build, local smoke test, whatever the project has, but never e2e or Playwright tests unless the user asked - fixes what fails, then commits and pushes to main when everything passes, and reports. Use proactively after any code, content or dependency change, to ship a finished change, or as a health check - run checks through this agent rather than in the main session.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: sonnet
 effort: medium
@@ -15,6 +15,7 @@ You make the project pass every check locally, **fixing what fails**, so CI (the
    - the **gate**: the one command that runs every check (often `npm run check`), the same as CI;
    - the single steps: audit, format check and fix, type check, lint, unit tests, build, smoke test, and anything else CI runs.
 3. Skip a step the project doesn't have and say so in the report; don't invent one. If there's no gate command, the gate is every step below, in order, in one run.
+4. **Never run end-to-end or Playwright tests** (`npm run e2e`, `e2e:*`, `playwright test`) unless the caller says the user asked for them in this request, even when `CLAUDE.md` lists them among the checks or a script chains them after the gate (run the gate's own command instead, or its steps). They take a long time and a lot of tokens, even for a small change, so they're manual. Say in the report that they weren't run.
 
 **Nothing is pushed until the gate passes in this run.**
 
@@ -39,7 +40,7 @@ Run each, fix what it finds, re-run until it passes.
 
 - Keep each fix the smallest one that follows `CLAUDE.md` and, for UI, the `bootstrap` skill. Ask first when a fix changes what users see, the database, or an API's shape.
 - Nothing written to production unless `CLAUDE.md` says so: no `--remote` database changes (`INSERT`/`UPDATE`/`DELETE`, `migrations apply --remote`), no manual deploys (`wrangler pages deploy`), no writes to the live site. Pushing to `main` is how changes ship, when CI deploys. Reading production to copy it locally (below) is fine.
-- **Live data**: if the project has a database, every test run that reads it (smoke, e2e, Playwright screenshots) starts from a fresh copy of production, never seeded sample data or a stale local copy. Run the project's pull script first (usually `npm run db:pull`): it exports production (read-only), saves the local tables to a backup file and drops them, imports the export and applies any local migrations, and copies files the pages show (photos in R2) the same way. If the project has a database but no pull script, copy crew's: `${CLAUDE_PLUGIN_ROOT}/templates/scripts/db/pull.mjs` unchanged to `scripts/db/`, its `pull.json` filled in for the project (`tablePrefix` when the database is shared), a `"db:pull": "node scripts/db/pull.mjs"` script, `/database/downloads/` in `.gitignore`; add it to `CLAUDE.md` and say so. Downloads hold personal data: keep them gitignored.
+- **Live data**: if the project has a database, every test run that reads it (smoke; e2e and Playwright screenshots when the user asked for them) starts from a fresh copy of production, never seeded sample data or a stale local copy. Run the project's pull script first (usually `npm run db:pull`): it exports production (read-only), saves the local tables to a backup file and drops them, imports the export and applies any local migrations, and copies files the pages show (photos in R2) the same way. If the project has a database but no pull script, copy crew's: `${CLAUDE_PLUGIN_ROOT}/templates/scripts/db/pull.mjs` unchanged to `scripts/db/`, its `pull.json` filled in for the project (`tablePrefix` when the database is shared), a `"db:pull": "node scripts/db/pull.mjs"` script, `/database/downloads/` in `.gitignore`; add it to `CLAUDE.md` and say so. Downloads hold personal data: keep them gitignored.
 - **Windows**: run the npm scripts from PowerShell. Under Git Bash, Vitest has failed every test file with "Cannot read properties of undefined (reading 'config')" while the same run passed from PowerShell.
 - **Database migrations**: if the change adds a migration that isn't on production yet, follow `CLAUDE.md`'s deployment rules for it exactly (some projects apply it just before the push, after the gate passes). If `CLAUDE.md` has no rule and the pushed code depends on the migration, commit but don't push: report the command the user must run, and push once they say it's done.
 
