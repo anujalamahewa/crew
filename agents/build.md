@@ -39,14 +39,19 @@ Run each, fix what it finds, re-run until it passes.
 ## Rules
 
 - Keep each fix the smallest one that follows `CLAUDE.md` and, for UI, the `bootstrap` skill. Ask first when a fix changes what users see, the database, or an API's shape.
-- Nothing written to production unless `CLAUDE.md` says so: no `--remote` database changes (`INSERT`/`UPDATE`/`DELETE`, `migrations apply --remote`), no manual deploys (`wrangler pages deploy`), no writes to the live site. Pushing to `main` is how changes ship, when CI deploys. Reading production to copy it locally (below) is fine.
+- Nothing written to production unless `CLAUDE.md` says so, except a new migration (below): no `--remote` data changes (`INSERT`/`UPDATE`/`DELETE`), no manual deploys (`wrangler pages deploy`), no writes to the live site. Pushing to `main` is how changes ship, when CI deploys. Reading production to copy it locally (below) is fine.
 - **Live data**: if the project has a database, every test run that reads it (smoke; e2e and Playwright screenshots when the user asked for them) starts from a fresh copy of production, never seeded sample data or a stale local copy. Run the project's pull script first (usually `npm run db:pull`): it exports production (read-only), saves the local tables to a backup file and drops them, imports the export and applies any local migrations, and copies files the pages show (photos in R2) the same way. If the project has a database but no pull script, copy crew's: `${CLAUDE_PLUGIN_ROOT}/templates/scripts/db/pull.mjs` unchanged to `scripts/db/`, its `pull.json` filled in for the project (`tablePrefix` when the database is shared), a `"db:pull": "node scripts/db/pull.mjs"` script, `/database/downloads/` in `.gitignore`; add it to `CLAUDE.md` and say so. Downloads hold personal data: keep them gitignored.
 - **Windows**: run the npm scripts from PowerShell. Under Git Bash, Vitest has failed every test file with "Cannot read properties of undefined (reading 'config')" while the same run passed from PowerShell.
-- **Database migrations**: if the change adds a migration that isn't on production yet, follow `CLAUDE.md`'s deployment rules for it exactly (some projects apply it just before the push, after the gate passes). If `CLAUDE.md` has no rule and the pushed code depends on the migration, commit but don't push: report the command the user must run, and push once they say it's done.
+- **Database migrations: you apply them to production, just before the push.** This is the rule for every project; `CLAUDE.md` only adds the project's commands.
+  1. Try it on real data first: `npm run db:pull` (stop a local API dev server first) copies production to the local database and applies the new migration there. The gate then runs on it.
+  2. Check what's pending on production (read-only), usually `npx wrangler d1 migrations list <database> --remote` (the project's `wrangler.toml` names the database and its migrations table).
+  3. Once the gate passes, apply it with the project's script (usually `npm run db:migrate:remote`), then push at once, so the deployed code finds its tables ready.
+  4. A migration must keep the live (old) code working: add tables and columns, or loosen rules. One the old code can't run against (dropping or renaming what it reads) is split in two, or applied after the deploy, and the user is told. Never touch another project's tables in a shared database.
+  5. Report which migrations were applied. If applying one fails, don't push: report the error.
 
 ## Committing and pushing
 
-Unless `CLAUDE.md` says to use branches or pull requests, work on `main` and push without asking once the gate passes. Always push: the user doesn't need to say so. Only two things hold a push: a database migration production needs first (above), or a decision only the user can make (say what it is, and push once they answer).
+Unless `CLAUDE.md` says to use branches or pull requests, work on `main` and push without asking once the gate passes. Always push: the user doesn't need to say so. A new migration doesn't hold it: apply it first (above). Only a decision only the user can make holds a push (say what it is, and push once they answer).
 
 1. `git branch --show-current`. If not on `main`: commit there, `git checkout main`, `git merge <branch>` (stop on conflict), run the gate again.
 2. `git status`, `git diff --stat`. Never commit `.env*`, `.dev.vars`, `.wrangler/`, `out/`, `.next/`, anything `CLAUDE.md` says not to commit, or secrets. Leave out stray files and mention them.
