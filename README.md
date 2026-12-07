@@ -166,6 +166,10 @@ For a small site whose only sign-in is its admins'. Copy only the files the proj
 - `check-repo.mjs` (`npm run lint:repo`): empty files, folders and config variables, CSS Module classes defined but unused or used but undefined (re-exports followed), raw font sizes in modules and inline styles, form fields under 16px. A file that must use raw sizes says `check-repo: raw font sizes allowed` in a comment.
 - `update-crew.ps1` (`npm run update:crew`): updates or installs the plugin for the project, then syncs the templates.
 
+### Smoke test: [`templates/scripts/smoke/site.mjs`](templates/scripts/smoke/site.mjs)
+
+`npm run smoke`, the last step of `npm run check`, after the build (`"smoke": "node scripts/smoke/site.mjs"`, with `npm run db:migrate:local && ` first in a project with a database). It serves `out/` with `wrangler pages dev` on the project's `PORT` (from `e2e/project.ts`; functions, `_headers` and `_redirects` included; a local database, never production) and checks that every page in `out/` answers 200 as HTML with exactly one `<h1>` and JSON-LD that parses, that every local file a page links (`src`, `href`, `srcset`) answers, and that every file in `public/` and `out/`'s top level answers without being an HTML page. Project-specific checks go in `scripts/smoke/site.json` (optional): `{ "expect": { "/": ["text"] }, "noH1": ["/path"], "api": ["/api/path"] }`. Playground keeps its own, larger smoke test (`scripts/smoke/run.mjs`).
+
 ### Live data: [`templates/scripts/db/pull.mjs`](templates/scripts/db/pull.mjs)
 
 `npm run db:pull` replaces the local D1 database, and the R2 files its pages show, with a fresh copy of production: it exports production (read-only), saves the local tables to `database/downloads/<database>-local-backup.sql` and drops them, imports the export, applies local migrations, then copies the listed R2 objects over the local ones. It works while `wrangler pages dev` is running. Tests and screenshots always run on this, never on seeded samples.
