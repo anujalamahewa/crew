@@ -1,8 +1,8 @@
 {
   "name": "crew",
-  "description": "A pit crew for Next.js + Bootstrap projects: build (check, fix, ship), screenshots (Playwright layout diffs) and bootstrap (UI rules, review and fixes).",
+  "description": "A pit crew for Next.js + Bootstrap projects: build (check, fix, ship), screenshots (Playwright layout diffs) bootstrap (UI rules, review and fixes) and seo (search, sharing and AI-search rules, review and fixes).",
   "author": { "name": "Anuja Lamahewa" },
   "homepage": "https://github.com/anujalamahewa/crew",
   "repository": "https://github.com/anujalamahewa/crew",
-  "keywords": ["nextjs", "bootstrap", "playwright", "agents"]
+  "keywords": ["nextjs", "bootstrap", "playwright", "seo", "agents"]
 }

@@ -9,6 +9,7 @@ crew is a Claude Code plugin. Install it in a project and Claude gets a small te
 - **build** runs every check CI would run, fixes what fails, then commits and pushes.
 - **screenshots** looks at the pages whose layout changed in the last Playwright run and says what changed, ignoring changes that are only data.
 - **bootstrap** knows the UI rules (Bootstrap 5.3, light and dark mode, phone first, motion, accessibility, copy) and reviews or fixes UI changes against them.
+- **seo** knows the search, sharing and AI-search rules (metadata, canonicals, share cards, JSON-LD, sitemap, images, AI crawlers) and reviews or fixes pages against them, reading the built site the way a crawler does.
 
 The agents and the skill are generic. Each project keeps only what makes it different (its commands, colours, components and exceptions) in its own `CLAUDE.md` and `.claude/theme.md`.
 
@@ -32,6 +33,8 @@ crew fixes that by keeping one copy in one repo:
 | `crew:screenshots` | agent | Compares the last Playwright run's changed screenshots and reports layout changes, ignoring data changes.         |
 | `crew:bootstrap`   | agent | Reviews UI changes against the bootstrap rules; fixes them when asked.                                            |
 | `crew:bootstrap`   | skill | Bootstrap 5.3 (Sass), Motion, light/dark, layout, accessibility and design rules for building UI.                 |
+| `crew:seo`         | agent | Reviews pages against the seo rules by reading the built `out/`; fixes them when asked.                           |
+| `crew:seo`         | skill | Search, sharing and AI-search rules: metadata, canonicals, Open Graph, JSON-LD, sitemap, images, AI crawlers.     |
 
 Built for Next.js (static export) + React + Bootstrap 5.3 from Sass + Motion, used mostly on phones.
 
@@ -76,6 +79,7 @@ The agents and skill are generic. Each project keeps its own details:
 - **`.claude/theme.md`**: only the project's own theme values (colours, extra type tokens, anything that differs from the skill's shared theme), its components, motion, allowed exceptions and the known UI backlog. Start from [`skills/bootstrap/theme-template.md`](skills/bootstrap/theme-template.md).
 - **A pull script** (`npm run db:pull`) when the project has a database: it replaces the local database (and files such as photos) with a fresh copy of production, read-only on production. Tests and screenshots always run on live data, never seeded samples; `build` writes the script if it's missing.
 - **Playwright screenshots** (for `screenshots`): each run writes `e2e-screenshots-latest/<device>/`, a changed page replaces its committed `e2e/screenshots/<device>/` copy, the old one goes to `e2e-screenshots-previous/<device>/` and the change in red to `e2e-screenshots-diff/<device>/`.
+- **SEO decisions** in `CLAUDE.md`: the site URL, where metadata and JSON-LD live, the share images, which pages are private. `crew:seo` checks the built `out/` with the skill's `pages.mjs` (`node <plugin>/skills/seo/pages.mjs out`), which needs nothing installed.
 - **Project-only agents** (API, database, ...) stay in the project's `.claude/agents/`.
 
 A project agent with the same name as a crew agent is a separate agent (`build` vs `crew:build`), so remove the project's copy when switching to the plugin.
