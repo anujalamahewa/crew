@@ -62,8 +62,7 @@ export function compareScreenshots(
       diffColorAlt: [255, 0, 0],
     },
   );
-  const resized =
-    kept.width !== latest.width || kept.height !== latest.height;
+  const resized = kept.width !== latest.width || kept.height !== latest.height;
   const share = pixels / (width * height);
   return {
     changed: dataPage
