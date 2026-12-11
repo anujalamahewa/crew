@@ -2,7 +2,7 @@
 // (e2e/project.ts), passing e2e/checks.ts: no console errors, uncaught
 // exceptions or failed requests, no sideways scrolling, nothing too small to
 // tap, no broken images. A full-page screenshot is taken first, kept as
-// e2e/screenshots.ts says: committed only when the layout changed. Tap
+// e2e/screenshots.ts says: replaced only when the layout changed. Tap
 // targets under 44 px are noted on the test, not failed. The popups are in
 // e2e/popups.spec.mts.
 // Shared baseline from crew's templates: don't edit per project.

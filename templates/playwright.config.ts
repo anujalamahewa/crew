@@ -2,9 +2,9 @@
 // wrangler pages dev on the built out/ folder with local D1 and R2, never
 // production. Needs `npm run build` first. Run: npm run e2e, or one device:
 // npm run e2e -- --project=mobile (the devices are DEVICES in e2e/project.ts).
-// Screenshots go to e2e-screenshots-latest/<device>/; one replaces the
-// committed e2e/screenshots/<device>/ copy only when the layout changed (see
-// e2e/screenshots.ts). The crew:screenshots agent compares them.
+// Screenshots go to e2e-screenshots-latest/<device>/; one replaces the kept
+// e2e/screenshots/<device>/ copy (gitignored) only when the layout changed
+// (see e2e/screenshots.ts). The crew:screenshots agent compares them.
 // Shared baseline from crew's templates: project settings are in
 // e2e/project.ts.
 

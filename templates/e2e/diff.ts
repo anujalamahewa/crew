@@ -1,7 +1,7 @@
-// Compares a page's new screenshot with the committed one. A page counts as
+// Compares a page's new screenshot with the kept one. A page counts as
 // changed (its layout did) when it's taller, shorter or wider, or when more
 // than 1% of its pixels differ; smaller changes (a date, a count, a rate) are
-// data, and the committed image is kept so git only changes with the layout.
+// data, and the kept image stays so it only changes with the layout.
 // Data pages (live data that differs every run: logs, forecasts) only change
 // when their width does or more than 10% of pixels do; their height follows
 // the data, so it's ignored.
@@ -38,20 +38,20 @@ export interface Change {
   writeDiff: (path: string) => void;
 }
 
-/** How the screenshot at latestPath differs from the one at committedPath. */
+/** How the screenshot at latestPath differs from the one at keptPath. */
 export function compareScreenshots(
-  committedPath: string,
+  keptPath: string,
   latestPath: string,
   dataPage = false,
 ): Change {
-  const committed = PNG.sync.read(readFileSync(committedPath));
+  const kept = PNG.sync.read(readFileSync(keptPath));
   const latest = PNG.sync.read(readFileSync(latestPath));
-  const width = Math.max(committed.width, latest.width);
-  const height = Math.max(committed.height, latest.height);
+  const width = Math.max(kept.width, latest.width);
+  const height = Math.max(kept.height, latest.height);
   const diff = new PNG({ width, height });
   const pixels = pixelmatch(
     padded(latest, width, height),
-    padded(committed, width, height),
+    padded(kept, width, height),
     diff.data,
     width,
     height,
@@ -63,13 +63,13 @@ export function compareScreenshots(
     },
   );
   const resized =
-    committed.width !== latest.width || committed.height !== latest.height;
+    kept.width !== latest.width || kept.height !== latest.height;
   const share = pixels / (width * height);
   return {
     changed: dataPage
-      ? committed.width !== latest.width || share > DATA_PAGE_CHANGED_SHARE
+      ? kept.width !== latest.width || share > DATA_PAGE_CHANGED_SHARE
       : resized || share > CHANGED_SHARE,
-    summary: `${resized ? `${size(committed)} → ${size(latest)}, ` : ""}${(share * 100).toFixed(1)}% of pixels`,
+    summary: `${resized ? `${size(kept)} → ${size(latest)}, ` : ""}${(share * 100).toFixed(1)}% of pixels`,
     writeDiff: (path) => writeFileSync(path, PNG.sync.write(diff)),
   };
 }

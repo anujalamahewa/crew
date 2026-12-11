@@ -22,9 +22,9 @@ Read the e2e section of `CLAUDE.md`, `playwright.config.ts` (its `projects` are 
 
 The usual setup:
 
-- Each run writes every page to `e2e-screenshots-latest/<device>/<page>.png` (gitignored). A page replaces its committed `e2e/screenshots/<device>/<page>.png` only when its layout changed: its size changed, or more than a set share of its pixels did (often 1%). Smaller differences (dates, counts) keep the committed image. Live-data screens (a list such as `DATA_SCREENS` in the e2e specs) may need a bigger change (often a new width or over 10% of pixels).
-- New: `e2e/screenshots/<device>/<page>.png` (committed).
-- Before it: `e2e-screenshots-previous/<device>/<page>.png` (gitignored), the committed image that the last run replaced. Only pages that changed in the last run have one, so every pair here is a change past the line.
+- Each run writes every page to `e2e-screenshots-latest/<device>/<page>.png` (gitignored). A page replaces its kept `e2e/screenshots/<device>/<page>.png` (gitignored: the look of the last layout change on this machine) only when its layout changed: its size changed, or more than a set share of its pixels did (often 1%). Smaller differences (dates, counts) leave the kept image as it is. Live-data screens (a list such as `DATA_SCREENS` in the e2e specs) may need a bigger change (often a new width or over 10% of pixels).
+- New: `e2e/screenshots/<device>/<page>.png` (gitignored).
+- Before it: `e2e-screenshots-previous/<device>/<page>.png` (gitignored), the kept image that the last run replaced. Only pages that changed in the last run have one, so every pair here is a change past the line.
 - What changed: `e2e-screenshots-diff/<device>/<page>.png` (gitignored), the new screenshot faded to grey with every changed pixel in red. The shorter image is padded with white, so a page that grew shows red at the bottom.
 - Devices are the Playwright projects. Phones matter most when visitors use iPhone/iPad: check those first. A dark-mode project means checking contrast, colours that stayed light, and borders and text that vanish. Landscape projects (a phone or iPad on its side) run every page: check that pages reflow without overlap or cut-off content in the short height. Compare every device that has files in both folders, unless the caller names devices or pages.
 - The page name is the route with `/` as `-` (`settings-profile.png` is `/settings/profile`, `home.png` is `/`); a query adds a suffix (see the project's route list, e.g. `QUERIES` in `e2e/routes.ts`).
@@ -36,7 +36,7 @@ The usual setup:
    ```bash
    cd e2e-screenshots-previous && ls */*.png
    ```
-   Pages missing from that list had no layout change (or are new: in `e2e/screenshots/` but untracked in `git status`). Also note committed screenshots with no page any more.
+   Pages missing from that list had no layout change (or are new: the run marks them `first screenshot`). Also note screenshots in `e2e/screenshots/` with no page any more.
 2. For each CHANGED pair, Read its diff image first to see where the red is, then the previous and the new image to judge what those areas are. For each NEW page, Read it and look for obvious breakage only.
 3. Decide for each difference whether it's **layout** or **data**:
    - **Data (ignore):** different numbers, amounts, dates, times, names, rates, live values, counts; a list or table with more or fewer rows; a page taller or shorter only because of that; a chart's line shape.
