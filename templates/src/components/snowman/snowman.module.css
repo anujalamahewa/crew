@@ -136,3 +136,30 @@
     animation: none;
   }
 }
+
+/* The welcome popup, over everything (Bootstrap's modal layers), fading in. */
+.welcome {
+  /* Taps outside the popup's card pass through to the backdrop button. */
+  pointer-events: none;
+  animation: welcome-in 0.25s ease-out;
+}
+
+.welcomeBackdrop {
+  padding: 0;
+  border: 0;
+  cursor: default;
+  animation: backdrop-in 0.25s ease-out;
+}
+
+@keyframes welcome-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}

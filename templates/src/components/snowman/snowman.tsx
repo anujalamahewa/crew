@@ -7,7 +7,9 @@
 // Both choices are remembered (localStorage), for every page of the site.
 // The music (jingle.ts) starts after the visitor's first tap or key press,
 // since browsers don't let a page make sound before one, and pauses while
-// the tab is hidden.
+// the tab is hidden. A welcome popup, once per visit (sessionStorage), asks
+// for that tap: closing it, either way, starts the music. It isn't shown
+// while the snow is off.
 // December only, like <Snow>, and never under reduced motion, so screenshots
 // don't change. Nothing is in the static HTML: he appears after hydration.
 // Shared baseline from crew's templates: don't edit per project.
@@ -19,6 +21,16 @@ import styles from "./snowman.module.css";
 
 const SNOW_OFF = "crew-snow-off";
 const MUSIC_OFF = "crew-music-off";
+/** Set (sessionStorage) once the welcome popup has been closed this visit. */
+const WELCOMED = "crew-snow-welcomed";
+
+const welcomedThisVisit = () => {
+  try {
+    return sessionStorage.getItem(WELCOMED) === "1";
+  } catch {
+    return false;
+  }
+};
 
 const read = (key: string) => {
   try {
@@ -41,17 +53,24 @@ export function Snowman() {
   const [shown, setShown] = useState(false);
   const [snowOff, setSnowOff] = useState(false);
   const [musicOff, setMusicOff] = useState(false);
+  const [welcome, setWelcome] = useState(false);
   const jingle = useRef<Jingle | null>(null);
 
   useEffect(() => {
     if (new Date().getMonth() !== 11) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     // After hydration, so the static HTML never has him.
     queueMicrotask(() => {
-      setSnowOff(read(SNOW_OFF));
+      const off = read(SNOW_OFF);
+      setSnowOff(off);
       setMusicOff(read(MUSIC_OFF));
       setShown(true);
+      // The welcome popup, a moment later, once per visit.
+      if (!off && !welcomedThisVisit())
+        timer = setTimeout(setWelcome, 700, true);
     });
+    return () => clearTimeout(timer);
   }, []);
 
   // <Snow> watches data-snow on <html>.
@@ -112,41 +131,133 @@ export function Snowman() {
     setMusicOff(!musicOff);
   };
 
+  const closeWelcome = () => {
+    try {
+      sessionStorage.setItem(WELCOMED, "1");
+    } catch {
+      // Private mode: it may show again on the next page load.
+    }
+    setWelcome(false);
+  };
+
   return createPortal(
-    <div className={styles.dock}>
-      <button
-        type="button"
-        className={`${styles.snowman} ${snowOff ? styles.resting : ""}`}
-        onClick={toggleSnow}
-        aria-label={
-          snowOff ? "Bring back the snow and music" : "Stop the snow and music"
-        }
-      >
-        <SnowmanArt />
-        <span className={styles.bubble} aria-hidden="true">
-          <span className={styles.greeting}>Merry Christmas! 🎄</span>
-          <span className={styles.hint}>
-            {snowOff
-              ? "Tap me to bring the snow back"
-              : "Tap me to stop the snow"}
-          </span>
-        </span>
-      </button>
-      {!snowOff && (
+    <>
+      {welcome && <Welcome onClose={closeWelcome} />}
+      <div className={styles.dock}>
         <button
           type="button"
-          className={styles.music}
-          onClick={toggleMusic}
+          className={`${styles.snowman} ${snowOff ? styles.resting : ""}`}
+          onClick={toggleSnow}
           aria-label={
-            musicOff ? "Play the Christmas music" : "Pause the Christmas music"
+            snowOff
+              ? "Bring back the snow and music"
+              : "Stop the snow and music"
           }
-          title={musicOff ? "Play the music" : "Pause the music"}
         >
-          <SpeakerIcon on={!musicOff} />
+          <SnowmanArt />
+          <span className={styles.bubble} aria-hidden="true">
+            <span className={styles.greeting}>Merry Christmas! 🎄</span>
+            <span className={styles.hint}>
+              {snowOff
+                ? "Tap me to bring the snow back"
+                : "Tap me to stop the snow"}
+            </span>
+          </span>
         </button>
-      )}
-    </div>,
+        {!snowOff && (
+          <button
+            type="button"
+            className={styles.music}
+            onClick={toggleMusic}
+            aria-label={
+              musicOff
+                ? "Play the Christmas music"
+                : "Pause the Christmas music"
+            }
+            title={musicOff ? "Play the music" : "Pause the music"}
+          >
+            <SpeakerIcon on={!musicOff} />
+          </button>
+        )}
+      </div>
+    </>,
     document.body,
+  );
+}
+
+/**
+ * The welcome popup (Bootstrap's modal look, without its JavaScript): title
+ * on the left, X on the right, one action. Escape, the X, the button and a
+ * tap outside all close it, and each of those taps starts the music.
+ */
+function Welcome({ onClose }: { onClose: () => void }) {
+  const action = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    action.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      before?.focus?.();
+    };
+  }, [onClose]);
+
+  return (
+    <>
+      <div
+        className={`modal d-block ${styles.welcome}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="crew-welcome-title"
+      >
+        <div className="modal-dialog modal-dialog-centered modal-sm">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h2 className="modal-title h5" id="crew-welcome-title">
+                Merry Christmas! 🎄
+              </h2>
+              <button
+                type="button"
+                className="btn-close"
+                aria-label="Close"
+                onClick={onClose}
+              />
+            </div>
+            <div className="modal-body">
+              <p className="mb-2">
+                It&rsquo;s snowing here for December, with a little music.
+              </p>
+              <p className="mb-0 text-body-secondary">
+                Tap the snowman in the corner any time to stop the snow and the
+                music.
+              </p>
+            </div>
+            <div className="modal-footer">
+              <button
+                ref={action}
+                type="button"
+                className="btn btn-primary w-100"
+                onClick={onClose}
+              >
+                Let it snow ❄️
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {/* A tap outside the popup lands here and closes it. */}
+      <button
+        type="button"
+        className={`modal-backdrop show ${styles.welcomeBackdrop}`}
+        aria-label="Close"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+    </>
   );
 }
 
