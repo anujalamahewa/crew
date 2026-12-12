@@ -1,7 +1,8 @@
 "use client";
 
 // Snow over the whole page (a canvas fixed to the screen, which taps pass
-// through). Flakes drift down and pile up on the ground: the bottom edge of
+// through). Snowflakes (six-armed crystals, each turning slowly) drift down
+// and pile up on the ground: the bottom edge of
 // the element with id `groundId` (the footer), only while that edge is on
 // screen. The pile is a height map, a column every few pixels, and slides into
 // soft mounds. Once any part of it reaches `meltAt` pixels, the whole pile
@@ -10,6 +11,8 @@
 // pile stays under its text. Off for reduced motion.
 // Colours come from CSS variables in snow.module.css (light and dark), read
 // again whenever the theme changes.
+// data-snow="off" on <html> stops it (the canvas clears) and taking it away
+// starts it again: crew's <Snowman> sets it, so a visitor can turn snow off.
 // It snows in December only: from 1 Dec 00:00 to 31 Dec 24:00, the visitor's
 // local time, every year, with nothing to change. It stops at midnight on
 // New Year's Eve even if the page stays open.
@@ -36,7 +39,45 @@ type Flake = {
   phase: number;
   sway: number;
   alpha: number;
+  /** Rotation (radians) and how fast it turns (radians a second). */
+  angle: number;
+  spin: number;
 };
+
+/** Size of the pre-drawn snowflake image, in pixels. */
+const SPRITE = 48;
+
+/** A six-armed snowflake in `colour`, drawn once and stamped for every flake. */
+function snowflakeSprite(colour: string) {
+  const sprite = document.createElement("canvas");
+  sprite.width = SPRITE;
+  sprite.height = SPRITE;
+  const g = sprite.getContext("2d");
+  if (!g) return sprite;
+  const arm = SPRITE / 2 - 3;
+  g.translate(SPRITE / 2, SPRITE / 2);
+  g.strokeStyle = colour;
+  g.lineCap = "round";
+  g.lineWidth = 4;
+  g.beginPath();
+  for (let i = 0; i < 6; i++) {
+    g.rotate(Math.PI / 3);
+    g.moveTo(0, 0);
+    g.lineTo(0, -arm);
+    // Two pairs of branches along each arm, shorter towards the tip.
+    for (const [at, len] of [
+      [0.42, 0.3],
+      [0.7, 0.22],
+    ] as const) {
+      g.moveTo(0, -arm * at);
+      g.lineTo(-arm * len, -arm * (at + len));
+      g.moveTo(0, -arm * at);
+      g.lineTo(arm * len, -arm * (at + len));
+    }
+  }
+  g.stroke();
+  return sprite;
+}
 
 export function Snow({
   groundId,
@@ -61,12 +102,14 @@ export function Snow({
     let pile = new Float32Array(0);
     let flakes: Flake[] = [];
     let melting = false;
+    let sprite: HTMLCanvasElement | null = null;
 
     const colours = { flake: "", pile: "", edge: "", melt: "" };
     const readColours = () => {
       const style = getComputedStyle(canvas);
       for (const key of Object.keys(colours) as (keyof typeof colours)[])
         colours[key] = style.getPropertyValue(`--snow-${key}`).trim();
+      sprite = snowflakeSprite(colours.flake || "#fff");
     };
 
     const flake = (anywhere: boolean): Flake => ({
@@ -76,7 +119,9 @@ export function Snow({
       speed: 30 + Math.random() * 45,
       phase: Math.random() * Math.PI * 2,
       sway: 8 + Math.random() * 22,
-      alpha: 0.35 + Math.random() * 0.5,
+      alpha: 0.45 + Math.random() * 0.45,
+      angle: Math.random() * Math.PI,
+      spin: (Math.random() - 0.5) * 1.6,
     });
 
     const resize = () => {
@@ -142,6 +187,7 @@ export function Snow({
     let last = performance.now();
     let frame = 0;
     let checkedSeason = last;
+    let stopped = false;
 
     const tick = (now: number) => {
       // Once a minute: past midnight on 31 Dec, clear the canvas and stop.
@@ -149,6 +195,7 @@ export function Snow({
         checkedSeason = now;
         if (!isSnowSeason()) {
           ctx.clearRect(0, 0, width, height);
+          stopped = true;
           return;
         }
       }
@@ -162,7 +209,6 @@ export function Snow({
       const groundVisible = bottom > 0 && bottom <= height;
 
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = colours.flake;
 
       for (const f of flakes) {
         f.phase += dt * 0.9;
@@ -182,10 +228,17 @@ export function Snow({
           Object.assign(f, flake(false));
           continue;
         }
-        ctx.globalAlpha = f.alpha;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
+        f.angle += f.spin * dt;
+        if (sprite) {
+          // 6 to 13px across: the smaller ones read as distant flakes.
+          const size = 3 + f.r * 3;
+          ctx.globalAlpha = f.alpha;
+          ctx.save();
+          ctx.translate(f.x, f.y);
+          ctx.rotate(f.angle);
+          ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
+          ctx.restore();
+        }
       }
       ctx.globalAlpha = 1;
 
@@ -203,12 +256,35 @@ export function Snow({
       frame = requestAnimationFrame(tick);
     };
 
+    const html = document.documentElement;
+    let paused = false;
+    /** data-snow="off" on <html> stops the snow; it starts again, from the top, when it goes. */
+    const followSwitch = () => {
+      const off = html.dataset.snow === "off";
+      if (off === paused || stopped) return;
+      paused = off;
+      if (off) {
+        cancelAnimationFrame(frame);
+        ctx.clearRect(0, 0, width, height);
+        pile.fill(0);
+        melting = false;
+      } else {
+        for (const f of flakes)
+          Object.assign(f, flake(false), { y: -Math.random() * height * 0.6 });
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    };
+
     // The theme can change while the page is open: a toggle sets
     // data-bs-theme on <html>, or the system switches light and dark.
-    const themeObserver = new MutationObserver(readColours);
-    themeObserver.observe(document.documentElement, {
+    const themeObserver = new MutationObserver(() => {
+      readColours();
+      followSwitch();
+    });
+    themeObserver.observe(html, {
       attributes: true,
-      attributeFilter: ["data-bs-theme", "class"],
+      attributeFilter: ["data-bs-theme", "class", "data-snow"],
     });
     const scheme = matchMedia("(prefers-color-scheme: dark)");
     scheme.addEventListener("change", readColours);
@@ -216,7 +292,8 @@ export function Snow({
     readColours();
     resize();
     window.addEventListener("resize", resize);
-    frame = requestAnimationFrame(tick);
+    paused = html.dataset.snow === "off";
+    if (!paused) frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);

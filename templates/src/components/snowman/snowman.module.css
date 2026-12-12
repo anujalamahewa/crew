@@ -1,0 +1,138 @@
+/* The snowman and the music button, fixed to the bottom-left corner, clear of
+   the notch and the home bar. z-index 1025: above the snow (1020) and sticky
+   bars, under fixed navbars (1030), dropdown menus' popups and modals. */
+.dock {
+  position: fixed;
+  left: calc(0.75rem + env(safe-area-inset-left));
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  z-index: 1025;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.snowman {
+  position: relative;
+  width: 3.5rem;
+  height: 3.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.25));
+  transition: opacity 0.2s ease;
+}
+
+.snowman:focus-visible {
+  outline: 2px solid var(--bs-focus-ring-color, var(--bs-primary));
+  outline-offset: 2px;
+}
+
+/* A gentle bob, on the drawing only, so the button doesn't move under a tap. */
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+  animation: bob 3.2s ease-in-out infinite;
+}
+
+.snowman:active .art {
+  transform: scale(0.92);
+  animation: none;
+}
+
+/* Snow off: he stands still and fades a little. */
+.resting {
+  opacity: 0.7;
+}
+
+.resting .art {
+  animation: none;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg) translateY(-2px);
+  }
+}
+
+/* The speech bubble, above him, on hover and keyboard focus. */
+.bubble {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--bs-border-radius-lg) var(--bs-border-radius-lg)
+    var(--bs-border-radius-lg) 0.25rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  box-shadow: var(--bs-box-shadow);
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px) scale(0.95);
+  transform-origin: 0 100%;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.snowman:hover .bubble,
+.snowman:focus-visible .bubble {
+  opacity: 1;
+  transform: none;
+}
+
+.greeting {
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.hint {
+  font-size: var(--font-size-caption);
+  color: var(--bs-secondary-color);
+}
+
+/* Round, 44px: a comfortable tap on a phone. */
+.music {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 50%;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  box-shadow: var(--bs-box-shadow-sm);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.music:active {
+  transform: scale(0.92);
+}
+
+.music:focus-visible {
+  outline: 2px solid var(--bs-focus-ring-color, var(--bs-primary));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art {
+    animation: none;
+  }
+}
