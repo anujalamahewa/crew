@@ -79,20 +79,15 @@ export function Snowman() {
     };
     const onVisibility = () =>
       document.hidden ? jingle.current?.pause() : play();
-    const onFirstTap = () => {
-      window.removeEventListener("pointerdown", onFirstTap);
-      window.removeEventListener("keydown", onFirstTap);
-      play();
-    };
+    // Browsers allow sound only from the events that count as a tap: a touch
+    // counts when it ends (pointerdown doesn't, on phones). Every tap tries
+    // again, in case the browser kept the music suspended the first time.
+    const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
+    for (const type of GESTURES) window.addEventListener(type, play);
     if (navigator.userActivation?.hasBeenActive) play();
-    else {
-      window.addEventListener("pointerdown", onFirstTap);
-      window.addEventListener("keydown", onFirstTap);
-    }
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.removeEventListener("pointerdown", onFirstTap);
-      window.removeEventListener("keydown", onFirstTap);
+      for (const type of GESTURES) window.removeEventListener(type, play);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [playing]);
