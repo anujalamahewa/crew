@@ -20,6 +20,32 @@ import { dirname, join } from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
 import { compareScreenshots } from "./diff";
 
+/**
+ * The tallest screenshot a browser takes, in device pixels (32767), less a
+ * margin. A longer page (a busy data screen on a phone) is cut to it: only
+ * data screens get that long, and their height isn't compared.
+ */
+const MAX_SCREENSHOT_PX = 32_000;
+
+/** Cuts a page taller than MAX_SCREENSHOT_PX to it, for a full-page screenshot. */
+async function cutToScreenshotLimit(page: Page) {
+  await page.evaluate((limit) => {
+    const max = Math.floor(limit / window.devicePixelRatio);
+    if (document.documentElement.scrollHeight <= max) return;
+    // Clipped in a wrapper: a screenshot is as tall as <body>'s scrollHeight,
+    // which counts what <body> itself hides. Relative, so it clips the
+    // absolute .visually-hidden spans too.
+    const clip = document.createElement("div");
+    Object.assign(clip.style, {
+      maxHeight: `${max}px`,
+      overflow: "clip",
+      position: "relative",
+    });
+    while (document.body.firstChild) clip.appendChild(document.body.firstChild);
+    document.body.appendChild(clip);
+  }, MAX_SCREENSHOT_PX);
+}
+
 export async function keepScreenshot(
   page: Page,
   info: TestInfo,
@@ -32,6 +58,7 @@ export async function keepScreenshot(
   const kept = join(info.project.testDir, "screenshots", file);
   const previous = join(root, "e2e-screenshots-previous", file);
   const diff = join(root, "e2e-screenshots-diff", file);
+  if (fullPage) await cutToScreenshotLimit(page);
   await page.screenshot({ path: latest, fullPage });
 
   if (!existsSync(kept)) {
