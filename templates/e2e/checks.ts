@@ -71,11 +71,25 @@ export async function loadImages(page: Page) {
  * Images on the page that didn't load (call loadImages() first). A broken one
  * still on screen shows a broken-image icon: a problem. One from another site
  * (a bank's logo) still loading after 10 s is only noted in `slow`: that
- * site is slow, and the page shows it when it comes.
+ * site is slow, and the page shows it when it comes. A page may swap an image
+ * that fails for something else (a merchant's letter for a bank's logo) in
+ * its error handler: it gets up to 3 s to do so before a broken one counts.
  */
-export function imageProblems(
+export async function imageProblems(
   page: Page,
 ): Promise<{ problems: string[]; slow: string[] }> {
+  await page
+    .waitForFunction(
+      () =>
+        [...document.images].every(
+          (img) =>
+            img.getClientRects().length === 0 ||
+            img.naturalWidth > 0 ||
+            !img.complete,
+        ),
+      { timeout: 3_000 },
+    )
+    .catch(() => undefined); // still broken: reported below
   return page.evaluate(() => {
     const problems: string[] = [];
     const slow: string[] = [];
