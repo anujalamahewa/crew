@@ -10,7 +10,7 @@ corners, cards, shadows, spacing, status colours) is in the skill, under
 globals.scss.
 -->
 
-This project's part of the `crew:bootstrap` skill (from the [crew](https://github.com/anujalamahewa/crew) plugin): its own theme values, components, motion, allowed exceptions and known UI backlog. Everything else is the skill's shared theme (`src/styles/_crew-*.scss`). Where this file and the skill differ, this file wins. The values live in `src/app/globals.scss`; change a value there and here together.
+This project's part of the `crew:bootstrap` skill (from the [crew](https://github.com/anujalamahewa/crew) plugin): its own theme values, components, motion and allowed exceptions. UI findings left for later go in the workspace backlog (`backlog.md` in the folder above this repo). Everything else is the skill's shared theme (`src/styles/_crew-*.scss`). Where this file and the skill differ, this file wins. The values live in `src/app/globals.scss`; change a value there and here together.
 
 ## Setup
 
@@ -61,9 +61,3 @@ Shared components in `src/components/` to reuse before writing markup (rule 2), 
 Rule breaks that are on purpose, so reviews don't report them:
 
 - `viewport.themeColor` in `layout.tsx` (rule 5: no CSS variables there)
-
-## Known backlog
-
-Pre-existing UI findings left for later, so reviews don't report them as new. The `crew:bootstrap` agent adds a row when a finding is left for later and removes it when fixed.
-
-None right now.

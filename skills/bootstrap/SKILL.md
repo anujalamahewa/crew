@@ -10,7 +10,7 @@ Shared rules for Next.js projects styled with Bootstrap 5.3 from Sass, used most
 **Two project files come first, and they win over this skill where they differ:**
 
 - `CLAUDE.md`: the project's stack, commands and conventions. The user's brief wins over both.
-- `.claude/theme.md`: the project's own theme values (colour hexes, anything that differs from the shared theme below), its shared components, its allowed exceptions and its known UI backlog. Read it when choosing a size, colour, radius or component, and update it together with `globals.scss` when a value changes. It lists only what's the project's own: don't copy this skill into it. If the project has none, create it from this skill's template (`${CLAUDE_SKILL_DIR}/theme-template.md`) by reading `globals.scss` and `src/components/`, and say so.
+- `.claude/theme.md`: the project's own theme values (colour hexes, anything that differs from the shared theme below), its shared components and its allowed exceptions (UI findings left for later go in the workspace `backlog.md`, in the folder above the repo). Read it when choosing a size, colour, radius or component, and update it together with `globals.scss` when a value changes. It lists only what's the project's own: don't copy this skill into it. If the project has none, create it from this skill's template (`${CLAUDE_SKILL_DIR}/theme-template.md`) by reading `globals.scss` and `src/components/`, and say so.
 
 ## Setup
 

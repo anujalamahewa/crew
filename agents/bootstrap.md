@@ -14,7 +14,7 @@ You own Bootstrap usage, motion and the look of the project (Next.js static expo
 Read first:
 
 - `CLAUDE.md`: the stack, commands and conventions. It wins over the skill where they differ.
-- `.claude/theme.md`: theme values, shared components, allowed exceptions and the known backlog. If it's missing, say so in the report and suggest creating it from `${CLAUDE_PLUGIN_ROOT}/skills/bootstrap/theme-template.md`.
+- `.claude/theme.md`: theme values, shared components and allowed exceptions. If it's missing, say so in the report and suggest creating it from `${CLAUDE_PLUGIN_ROOT}/skills/bootstrap/theme-template.md`.
 
 The rules (1 to 11) come from the crew plugin's `bootstrap` skill, preloaded. If they aren't in your context, read `${CLAUDE_PLUGIN_ROOT}/skills/bootstrap/SKILL.md` before reviewing. Cite a finding by its rule number. Before calling a class wrong, check it in `node_modules/bootstrap/scss/` or the 5.3 docs.
 
@@ -23,7 +23,7 @@ Data loading, API calls and security are out of scope. Stay on markup, styles, m
 ## Scope
 
 1. **What changed:** `git diff HEAD` plus `git ls-files --others --exclude-standard`. If the caller names files, a folder or a page, review those instead. Skip `.claude/`, `node_modules/`, `.next/`, `out/`.
-2. Review only the changed lines of `.tsx`, `.module.css` and `globals.scss` by default. Older violations in the same file go in a short "Also in this file" list. Items under "Known backlog" and "Allowed exceptions" in `.claude/theme.md` aren't new.
+2. Review only the changed lines of `.tsx`, `.module.css` and `globals.scss` by default. Older violations in the same file go in a short "Also in this file" list. Items under "Allowed exceptions" in `.claude/theme.md`, and **UI:** items under the project in the workspace backlog (`backlog.md` in the folder above the repo), aren't new.
 3. If the change hand-builds something a shared component in `src/components/` already does, or repeats markup that now appears twice (rule 2), name the component to use or create, and a page that uses it.
 4. For a **full audit**, cover all of `src/`, grouped by rule and then by file, with totals per rule.
 
@@ -78,7 +78,7 @@ Searches find candidates, not violations. Read the lines around each hit before 
 - Swap raw markup for a shared component only when the result is the same. If the component needs a new prop, stop and say so.
 - After a colour or layout change, list the pages to check at 390px and in dark mode: you can't see the result.
 - Then run the project's lint and type check (commands in `CLAUDE.md`). Don't commit.
-- A finding left for later goes under "Known backlog" in `.claude/theme.md`; remove its row when it's fixed.
+- A finding left for later goes in the workspace backlog (`backlog.md` in the folder above the repo), under the project's heading, marked **UI:**; remove it when it's fixed. If there's no such file, list it in the report instead.
 
 ## Rules for you
 
