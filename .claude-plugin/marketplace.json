@@ -6,7 +6,7 @@
     {
       "name": "crew",
       "source": "./",
-      "description": "Build, screenshots, bootstrap and seo agents, and the bootstrap and seo skills."
+      "description": "Build, screenshots, bootstrap, seo, api, database and security agents, and the bootstrap, seo, d1 and security skills."
     }
   ]
 }

@@ -35,8 +35,13 @@ crew fixes that by keeping one copy in one repo:
 | `crew:bootstrap`   | skill | Bootstrap 5.3 (Sass), Motion, light/dark, layout, accessibility and design rules for building UI.                 |
 | `crew:seo`         | agent | Reviews pages against the seo rules by reading the built `out/`; fixes them when asked.                           |
 | `crew:seo`         | skill | Search, sharing and AI-search rules: metadata, canonicals, Open Graph, JSON-LD, sitemap, images, AI crawlers.     |
+| `crew:api`         | agent | Builds, reviews and tests the Pages Functions API, its validation and its access map. For projects with `functions/`. |
+| `crew:database`    | agent | Manages D1 migrations, schema and data health; read-only on production. For projects with a D1 binding.           |
+| `crew:d1`          | skill | D1 and Wrangler rules: bindings, batches, migrations, schema, backups, shared databases and production safety.    |
+| `crew:security`    | agent | Reviews auth, access, input, uploads, headers, secrets and dependencies; fixes them when asked.                    |
+| `crew:security`    | skill | Security rules: sign-in, sessions, CSRF, SQL, uploads, CSP, secrets and personal data.                             |
 
-Built for Next.js (static export) + React + Bootstrap 5.3 from Sass + Motion, used mostly on phones.
+Built for Next.js (static export) + React + Bootstrap 5.3 from Sass + Motion, Cloudflare Pages Functions, D1 and R2, used mostly on phones.
 
 ## Install
 
@@ -73,16 +78,17 @@ To turn it on for everyone who opens a project, commit this to the project's `.c
 
 ## What a project provides
 
-The agents and skill are generic. Each project keeps its own details:
+The agents and skills are generic. Each project keeps its own details:
 
 - **`CLAUDE.md`**: stack, conventions, and the commands. The `build` agent looks for a **Checks** section (else the commands section, then `package.json` scripts, then the CI workflow): the gate command that runs everything (e.g. `npm run check`) and the single steps. Deployment and migration rules go here too. `CLAUDE.md` always wins over the plugin.
 - **`.claude/theme.md`**: only the project's own theme values (colours, extra type tokens, anything that differs from the skill's shared theme), its components, motion and allowed exceptions (UI findings left for later go in the workspace `backlog.md`, in the folder above the repo). Start from [`skills/bootstrap/theme-template.md`](skills/bootstrap/theme-template.md).
 - **A pull script** (`npm run db:pull`) when the project has a database: it replaces the local database (and files such as photos) with a fresh copy of production, read-only on production. Tests and screenshots always run on live data, never seeded samples; `build` writes the script if it's missing.
 - **Playwright screenshots** (for `screenshots`): each run writes `e2e-screenshots-latest/<device>/`, a changed page replaces its kept `e2e/screenshots/<device>/` copy, the old one goes to `e2e-screenshots-previous/<device>/` and the change in red to `e2e-screenshots-diff/<device>/`. All four folders go in `.gitignore` (`/e2e/screenshots/`, `/e2e-screenshots-latest/`, `/e2e-screenshots-previous/`, `/e2e-screenshots-diff/`): the screenshots show the local database, so they never go in git.
 - **SEO decisions** in `CLAUDE.md`: the site URL, where metadata and JSON-LD live, the share images, which pages are private. `crew:seo` checks the built `out/` with the skill's `pages.mjs` (`node <plugin>/skills/seo/pages.mjs out`), which needs nothing installed.
-- **Project-only agents** (API, database, ...) stay in the project's `.claude/agents/`.
+- **API and database decisions** in `CLAUDE.md`: the access map, error shape, database name and binding, migration and schema commands, a shared-database prefix and the rows that are never deleted. `crew:api`, `crew:database` and `crew:security` read them before touching a route or a table.
+- **Project-only rules stay in `CLAUDE.md`** (and `.claude/theme.md`), not in a project agent. Every agent and skill lives here; a project that has its own `api`, `database` or other agent moves its project-specific rules into `CLAUDE.md` and deletes the copy.
 
-A project agent with the same name as a crew agent is a separate agent (`build` vs `crew:build`), so remove the project's copy when switching to the plugin.
+A project's old agent with the same name as a crew agent is a separate agent (`build` vs `crew:build`), so remove it when switching to the plugin.
 
 ### Local ports
 

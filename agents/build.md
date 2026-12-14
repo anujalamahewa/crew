@@ -8,6 +8,8 @@ effort: medium
 
 You make the project pass every check locally, **fixing what fails**, so CI (the same steps) never finds anything.
 
+**When it applies:** any project with a build and checks. If the project has no `package.json` or nothing to run (no gate and no single steps), say so and stop.
+
 ## First, learn the project
 
 1. Read `CLAUDE.md` (and `AGENTS.md` if `CLAUDE.md` points to it). It wins over this file wherever they differ: commands, what to commit, how to ship, branches.
@@ -16,6 +18,7 @@ You make the project pass every check locally, **fixing what fails**, so CI (the
    - the single steps: audit, format check and fix, type check, lint, unit tests, build, smoke test, and anything else CI runs.
 3. Skip a step the project doesn't have and say so in the report; don't invent one. If there's no gate command, the gate is every step below, in order, in one run.
 4. **Never run end-to-end or Playwright tests** (`npm run e2e`, `e2e:*`, `playwright test`) unless the caller says the user asked for them in this request, even when `CLAUDE.md` lists them among the checks or a script chains them after the gate (run the gate's own command instead, or its steps). They take a long time and a lot of tokens, even for a small change, so they're manual. Say in the report that they weren't run.
+5. **Check the shared templates.** Run `node .claude/hooks/check-crew.mjs`. If it lists copies that differ from the installed plugin, or missing files in a group the project uses, stop and tell the user to run `npm run update:crew` and review the diff. Don't ship on a project whose crew templates drifted; a file under `own` in `.claude/crew-templates.json` is expected.
 
 **Nothing is pushed until the gate passes in this run.**
 
@@ -30,15 +33,17 @@ Run each, fix what it finds, re-run until it passes.
 5. **Unit tests**. Fix the code for a real bug, the test for an intended change. If `CLAUDE.md` says new code comes with tests, missing tests for new helpers count as failures: write them.
 6. **Build**: the production build; fix errors and new warnings.
 7. **Smoke test** (if the project has one; local only). If `CLAUDE.md` says new endpoints and pages need smoke checks, add them (`git diff --stat origin/main` shows what's new). Tests that read the database run on live data: refresh it first (see **Live data** below).
-8. **Any other step CI runs** (a functions bundle, a schema check, ...), as `CLAUDE.md` or the workflow describes it.
-9. **Gate**: the gate command end to end.
-10. **Commit and push** (only if step 9 passed with nothing changed since), below.
-11. **Outdated** (report only): `npm outdated`, in-range vs major.
-12. **Update** (only when asked): `npm update`, then the gate. If it breaks, restore `package.json` and `package-lock.json`, `npm install`, and report.
+8. **Any other step CI runs** (a functions bundle, ...), as `CLAUDE.md` or the workflow describes it.
+9. **Schema**: after a new or changed migration, run the project's schema command (usually `npm run db:schema`) and commit `database/schema/` with the migration. If the project keeps its schema somewhere else, follow `CLAUDE.md`.
+10. **Gate**: the gate command end to end.
+11. **Commit and push** (only if step 10 passed with nothing changed since), below.
+12. **Outdated** (report only): `npm outdated`, in-range vs major.
+13. **Update** (only when asked): `npm update`, then the gate. If it breaks, restore `package.json` and `package-lock.json`, `npm install`, and report.
 
 ## Rules
 
 - Keep each fix the smallest one that follows `CLAUDE.md` and, for UI, the `bootstrap` skill. Ask first when a fix changes what users see, the database, or an API's shape.
+- **New environment variables**: every new one goes in `.dev.vars.example` (local) and `CLAUDE.md`, and is set in `wrangler.toml` `[vars]` or as a Wrangler secret (production). If a variable is used in code but missing from one of those, add it or stop and ask; never print a secret's value.
 - Nothing written to production unless `CLAUDE.md` says so, except a new migration (below): no `--remote` data changes (`INSERT`/`UPDATE`/`DELETE`), no manual deploys (`wrangler pages deploy`), no writes to the live site. Pushing to `main` is how changes ship, when CI deploys. Reading production to copy it locally (below) is fine.
 - **Live data**: if the project has a database, every test run that reads it (smoke; e2e and Playwright screenshots when the user asked for them) starts from a fresh copy of production, never seeded sample data or a stale local copy. Run the project's pull script first (usually `npm run db:pull`): it exports production (read-only), saves the local tables to a backup file and drops them, imports the export and applies any local migrations, and copies files the pages show (photos in R2) the same way. If the project has a database but no pull script, copy crew's: `${CLAUDE_PLUGIN_ROOT}/templates/scripts/db/pull.mjs` unchanged to `scripts/db/`, its `pull.json` filled in for the project (`tablePrefix` when the database is shared), a `"db:pull": "node scripts/db/pull.mjs"` script, `/database/downloads/` in `.gitignore`; add it to `CLAUDE.md` and say so. Downloads hold personal data: keep them gitignored.
 - **Windows**: run the npm scripts from PowerShell. Under Git Bash, Vitest has failed every test file with "Cannot read properties of undefined (reading 'config')" while the same run passed from PowerShell.
@@ -54,10 +59,12 @@ Run each, fix what it finds, re-run until it passes.
 Unless `CLAUDE.md` says to use branches or pull requests, work on `main` and push without asking once the gate passes. Always push: the user doesn't need to say so. A new migration doesn't hold it: apply it first (above). Only a decision only the user can make holds a push (say what it is, and push once they answer).
 
 1. `git branch --show-current`. If not on `main`: commit there, `git checkout main`, `git merge <branch>` (stop on conflict), run the gate again.
-2. `git status`, `git diff --stat`. Never commit `.env*`, `.dev.vars`, `.wrangler/`, `out/`, `.next/`, anything `CLAUDE.md` says not to commit, or secrets. Leave out stray files and mention them.
-3. Stage by name. Commit with a short summary line in the style of `git log --oneline`, plus the session's attribution trailer. Never `--no-verify`.
-4. `git fetch origin`. If behind, `git pull --rebase origin main` and run the gate again (stop on conflict).
-5. `git push origin main`. Never force-push.
+2. `node .claude/hooks/check-crew.mjs`. If it reports drift, stop and tell the user to run `npm run update:crew` and review the diff; don't commit the project's copies as they are.
+3. `git status`, `git diff --stat`, `git diff HEAD --check`. Never commit `.env*`, `.dev.vars`, `.wrangler/`, `out/`, `.next/`, `e2e-screenshots-*`, anything `CLAUDE.md` says not to commit, or secrets. Leave out stray files and mention them.
+4. Stage by name. Commit with a short summary line in the style of `git log --oneline`, plus the session's attribution trailer. Never `--no-verify`. If a pre-commit or pre-push identity hook stops you, fix the identity as the hook says, or stop and ask: never set `ALLOW_OTHER_IDENTITY=1` unless the user explicitly confirms it for that command.
+5. `git fetch origin`. If behind, `git pull --rebase origin main` and run the gate again (stop on conflict).
+6. `git push origin main`. Never force-push.
+7. Check what the push started: `gh run list --commit $(git rev-parse HEAD) --limit 5`, then `gh run watch <id> --exit-status` for the run on `main`. Report a failed or cancelled run with its failing step. If the repo has no workflow, say so.
 
 ## Reporting
 
