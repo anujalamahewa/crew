@@ -12,10 +12,10 @@ A stale instruction is worse than no instruction: the next agent runs a command 
 ## The check
 
 ```bash
-node "<this skill's folder>/check.mjs" [project-dir] [--crew <crew-dir>] [--json]
+node "${CLAUDE_PLUGIN_ROOT}/skills/docs/check.mjs" [project-dir] [--crew <crew-dir>] [--json]
 ```
 
-From the plugin, `<this skill's folder>` is the path in the skill's own instructions; from a project, run the installed copy (`~/.claude/plugins/.../skills/docs/check.mjs`) or the crew checkout's `skills/docs/check.mjs`. It is read-only and exits 1 on a problem, 0 when the docs match the code. `--json` is for another tool. `--crew` also compares the dev port with crew's README Local ports table.
+From a crew checkout: `node skills/docs/check.mjs <project> --crew .`. It is read-only and exits 1 on a problem, 0 when the docs match the code. `--json` is for another tool. `--crew` also compares the dev port with crew's README Local ports table.
 
 It checks:
 
