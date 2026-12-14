@@ -7,11 +7,12 @@ A pit crew for my projects: shared [Claude Code](https://code.claude.com) agents
 crew is a Claude Code plugin. Install it in a project and Claude gets a small team of specialists that check, review and ship the work, the way a pit crew services every car that comes in:
 
 - **build** runs every check CI would run, fixes what fails, then commits and pushes.
+- **review** reads a change before it ships, reports what is wrong with a file and line, and never edits or runs the gate.
 - **screenshots** looks at the pages whose layout changed in the last Playwright run and says what changed, ignoring changes that are only data.
 - **bootstrap** knows the UI rules (Bootstrap 5.3, light and dark mode, phone first, motion, accessibility, copy) and reviews or fixes UI changes against them.
 - **seo** knows the search, sharing and AI-search rules (metadata, canonicals, share cards, JSON-LD, sitemap, images, AI crawlers) and reviews or fixes pages against them, reading the built site the way a crawler does.
 
-The agents and the skills are generic. Each project keeps only what makes it different (its commands, colours, components and exceptions) in its own `CLAUDE.md` and `.claude/theme.md`.
+The skills hold the deeper knowledge the agents and Claude reach for: Cloudflare and Next.js, D1 and security, accessibility, testing and performance, setup and docs. The agents and the skills are generic. Each project keeps only what makes it different (its commands, colours, components and exceptions) in its own `CLAUDE.md` and `.claude/theme.md`.
 
 ## Why it exists
 
@@ -30,16 +31,24 @@ crew fixes that by keeping one copy in one repo:
 | Name               | Kind  | What it does                                                                                                      |
 | ------------------ | ----- | ----------------------------------------------------------------------------------------------------------------- |
 | `crew:build`       | agent | Runs every check CI runs (audit, format, types, lint, tests, build, smoke), fixes what fails, commits and pushes. |
+| `crew:review`      | agent | Read-only review of a change: logic, data, errors, API/security, UI states, tests and unintended changes.         |
 | `crew:screenshots` | agent | Compares the last Playwright run's changed screenshots and reports layout changes, ignoring data changes.         |
-| `crew:bootstrap`   | agent | Reviews UI changes against the bootstrap rules; fixes them when asked.                                            |
-| `crew:bootstrap`   | skill | Bootstrap 5.3 (Sass), Motion, light/dark, layout, accessibility and design rules for building UI.                 |
+| `crew:bootstrap`   | agent | Reviews UI changes against the bootstrap and a11y rules; fixes them when asked.                                   |
 | `crew:seo`         | agent | Reviews pages against the seo rules by reading the built `out/`; fixes them when asked.                           |
-| `crew:seo`         | skill | Search, sharing and AI-search rules: metadata, canonicals, Open Graph, JSON-LD, sitemap, images, AI crawlers.     |
 | `crew:api`         | agent | Builds, reviews and tests the Pages Functions API, its validation and its access map. For projects with `functions/`. |
 | `crew:database`    | agent | Manages D1 migrations, schema and data health; read-only on production. For projects with a D1 binding.           |
-| `crew:d1`          | skill | D1 and Wrangler rules: bindings, batches, migrations, schema, backups, shared databases and production safety.    |
 | `crew:security`    | agent | Reviews auth, access, input, uploads, headers/CSP (including what the CSP blocks), secrets and dependencies; fixes them when asked. |
+| `crew:bootstrap`   | skill | Bootstrap 5.3 (Sass), Motion, light/dark, layout, accessibility and design rules for building UI.                 |
+| `crew:a11y`        | skill | WCAG 2.2 AA: dialogs, forms, live regions, keyboard, contrast, zoom/reflow, reduced motion and target sizes.      |
+| `crew:seo`         | skill | Search, sharing and AI-search rules: metadata, canonicals, Open Graph, JSON-LD, sitemap, images, AI crawlers.     |
+| `crew:d1`          | skill | D1 and Wrangler rules: bindings, batches, migrations, schema, backups, shared databases and production safety.    |
+| `crew:cloudflare`  | skill | Pages Functions, D1, R2, Workers, Wrangler, secrets, `_headers`/`_redirects`, caching, deploy and debugging.      |
+| `crew:nextjs`      | skill | Next.js 16 App Router and static export: boundaries, routes, metadata, images, fonts, Turbopack and errors.        |
 | `crew:security`    | skill | Security rules: sign-in, sessions, CSRF, SQL, uploads, headers/CSP, secrets and personal data.                     |
+| `crew:testing`     | skill | Vitest, smoke and Playwright conventions: layers, fixtures, live data, failure paths and flakes.                   |
+| `crew:performance` | skill | Core Web Vitals, bundle, fonts, images/R2 pipeline and measuring before and after.                                |
+| `crew:setup`       | skill | Sets up a project: plugin, hook, templates, scripts, port, `CLAUDE.md`, theme and the gate.                       |
+| `crew:docs`        | skill | Checks `CLAUDE.md`, the gate and scripts, ports, theme values and owned templates against the code.               |
 
 Built for Next.js (static export) + React + Bootstrap 5.3 from Sass + Motion, Cloudflare Pages Functions, D1 and R2, used mostly on phones.
 
@@ -87,6 +96,7 @@ The agents and skills are generic. Each project keeps its own details:
 - **SEO decisions** in `CLAUDE.md`: the site URL, where metadata and JSON-LD live, the share images, which pages are private. `crew:seo` checks the built `out/` with `scripts/seo/pages.mjs` (copied from crew's templates, no dependencies), run as `npm run seo:check` and included in the gate after the build. Starting points for a new site's metadata, JSON-LD, sitemap, robots and share card are in [`skills/seo/templates/`](skills/seo/templates/).
 - **API and database decisions** in `CLAUDE.md`: the access map, error shape, database name and binding, migration and schema commands, a shared-database prefix and the rows that are never deleted. `crew:api`, `crew:database` and `crew:security` read them before touching a route or a table.
 - **Project-only rules stay in `CLAUDE.md`** (and `.claude/theme.md`), not in a project agent. Every agent and skill lives here; a project that has its own `api`, `database` or other agent moves its project-specific rules into `CLAUDE.md` and deletes the copy.
+- **Docs that match the code**: `crew:docs` checks the required `CLAUDE.md` sections, the gate and every `npm run` it names, the dev/test/API ports, `.claude/theme.md` against `src/`, and the files under `own` in `.claude/crew-templates.json`. Run it after a command, port, theme or route change. `crew:setup` walks through a new project end to end.
 
 A project's old agent with the same name as a crew agent is a separate agent (`build` vs `crew:build`), so remove it when switching to the plugin.
 
@@ -201,6 +211,10 @@ Optional, beside `<Snow>`: `<Snowman />` in the root layout, after `<Snow>`. A s
 
 `npm run seo:check`, after the build: `"seo:check": "node scripts/seo/pages.mjs out"`. It reads every page in `out/` the way a crawler does (no JavaScript), prints its title, description, canonical, robots, h1, share card, JSON-LD and images, then checks the sitemap and robots.txt against them. It exits 1 on a blocking problem. Add it to the gate after the build and before smoke, so CI catches it too. `--json` prints the raw data.
 
+### Docs check: [`skills/docs/check.mjs`](skills/docs/check.mjs)
+
+`node skills/docs/check.mjs <project> --crew .` (or the `docs` skill) checks the mechanical parts of a project's docs against its code: the required `CLAUDE.md` sections, the gate and every `npm run` it names, `dev`/`e2e/project.ts`/`dev:api`/Next-proxy ports, every hex and `--app-*` token in `.claude/theme.md` against `src/`, the files listed under `own` in `.claude/crew-templates.json`, and (with `--crew`) the project's row in the Local ports table. Read-only; exits 1 on a problem. A colour Bootstrap computes is skipped when its line says computed, derived or automatically.
+
 ### One-page preview: [`templates/scripts/preview/shot.mjs`](templates/scripts/preview/shot.mjs)
 
 `node scripts/preview/shot.mjs /offers --device=phone --dark` screenshots one page against the running dev or smoke server, to `preview/` (gitignored), and prints console errors and failed requests. `--full`, `--browser=webkit`, `--width`/`--height`, `--wait` and `--strict` (exit 1 on a browser problem) are there for a quick check before the full e2e run.
@@ -258,4 +272,4 @@ claude plugin validate .
 claude --plugin-dir .      # try local changes without pushing
 ```
 
-CI (`.github/workflows/ci.yml`) runs `claude plugin validate .` and `node --check` on every Node template on each push and pull request. A warning such as the missing version or LICENSE doesn't fail it; a broken frontmatter, missing file or invalid JSON does.
+CI (`.github/workflows/ci.yml`) runs `claude plugin validate .` and `node --check` on every Node script under `templates/` and `skills/` on each push and pull request. A warning such as the missing version or LICENSE doesn't fail it; a broken frontmatter, missing file or invalid JSON does.

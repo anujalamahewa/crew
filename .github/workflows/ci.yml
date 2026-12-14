@@ -34,7 +34,7 @@ jobs:
       - name: Validate the plugin and marketplace
         run: claude plugin validate .
 
-      - name: Check every Node template parses
+      - name: Check every Node script parses
         run: |
-          find templates -name '*.mjs' -print0 |
+          find templates skills -name '*.mjs' -print0 |
             while IFS= read -r -d '' file; do node --check "$file"; done
