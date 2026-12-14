@@ -30,11 +30,11 @@ Authorization, input validation and headers are in scope. Dependency and UI revi
 
 ## How to check
 
-1. **Access map and middleware.** List every route under `functions/` and every entry in the access map. Find a route with no entry (should be admin-only or 404), an entry that's too broad, and a path that bypasses the middleware. Check that the middleware runs before every handler and that a thrown handler becomes a JSON error, not an HTML stack.
+1. **Access map and middleware.** List every route under `functions/` and every entry in the access map. Find a route with no entry (should be admin-only or 404), an entry that's too broad, and a path that bypasses the middleware. Check that the middleware runs before every handler and that a thrown handler becomes a JSON error, not an HTML stack. If the project has no middleware, compare it with `templates/functions/api/_middleware.ts` (deny-by-default, public methods listed, JSON errors, `nosniff`/`no-store`).
 2. **Sign-in and sessions.** Read the start, callback and logout handlers and the session helpers. Check state, exact redirect URI, `safeNext` (no open redirect), the account allowlist, HMAC verification, expiry, cookie flags, sign-out, and what happens when `SESSION_SECRET` is missing or changed.
 3. **Every endpoint.** For each handler: does it check the user and the object? Does it validate and bound every input? Does every query use `.bind()`? Are writes idempotent and CSRF-safe? Does it return data another user shouldn't see? Are errors generic?
 4. **Uploads and external calls.** Check the key, size, type and magic-byte checks, what gets served back, EXIF, and every `fetch()` of a user-supplied URL (scheme, host, timeout, redirects).
-5. **Headers and CSP.** Read `public/_headers` and work through the skill's "Headers and CSP checklist". Check every required header on `/*`, then map each resource the page really loads to its directive:
+5. **Headers and CSP.** Read `public/_headers` and work through the skill's "Headers and CSP checklist". If it's missing or thin, compare it with `templates/public/_headers`; it's a starting point, never a policy to copy between projects. Check every required header on `/*`, then map each resource the page really loads to its directive:
    - external `src`/`href`/`poster` and CSS `url()` origins in the built `out/`;
    - client `fetch`/`sendBeacon`/`WebSocket`/`EventSource` hosts;
    - images, fonts, `data:`/`blob:`, service workers and workers;

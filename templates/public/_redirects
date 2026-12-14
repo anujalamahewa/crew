@@ -1,0 +1,17 @@
+# Cloudflare Pages redirects: https://developers.cloudflare.com/pages/configuration/redirects/
+# Starting point, not a shared copy: copy it to public/_redirects only when the
+# site has a URL to move. Each project's redirects are its own history.
+#
+# One rule per line: /old /new 301
+# A permanent (301) for a URL that moved for good, so search engines move the
+# index and old links keep working:
+#
+#   /speaking /talks-and-press 301
+#   /speaking/* /talks-and-press/:splat 301
+#
+# Keep chains short: point the old URL straight at the final one, never at
+# another URL that redirects. A redirect that is later reversed is a 302, then
+# changed back to 301 once it's permanent. Don't redirect a page that should
+# just exist.
+#
+# /_redirects itself is never served: Cloudflare reads it at deploy time.

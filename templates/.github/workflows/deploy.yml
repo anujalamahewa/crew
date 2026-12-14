@@ -1,0 +1,70 @@
+# Builds the static site and deploys it, with functions/, to Cloudflare Pages.
+# A pull request (Dependabot's) runs only the checks: it has no secrets and
+# never deploys.
+#
+# Starting point, not a shared copy: copy it to .github/workflows/deploy.yml,
+# set <project-name> to the Cloudflare Pages project, and keep the project's
+# own extra steps (a scheduled rebuild, a Worker deploy) if it has them. The
+# repo needs the secrets CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages: Edit)
+# and CLOUDFLARE_ACCOUNT_ID. A project that only builds needs no deploy step.
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+# One deploy at a time, in push order: a quick second push waits for the first.
+# A pull request's checks run on their own, and a newer commit on it cancels
+# the older run.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('check-{0}', github.ref) || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Pinned, so the runner only changes when we change it here.
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Full history: the sitemap's lastmod is each page's last commit.
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Next.js's build cache: a new lockfile starts afresh; otherwise the
+      # newest cache for it, whatever the source.
+      - name: Cache Next.js build
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      # The same gate as locally: audit, format, type check, lint, build,
+      # seo:check and smoke. Must pass before any push (CLAUDE.md).
+      - name: Check
+        run: npm run check
+
+      - name: Deploy to Cloudflare Pages
+        if: github.event_name != 'pull_request'
+        run: npx wrangler pages deploy out --project-name=<project-name> --branch=main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -1,0 +1,36 @@
+# Starting point, not a shared copy: copy it to .gitignore and keep the lines
+# the project needs. A generated file that is committed on purpose in this
+# project (worker-configuration.d.ts, next-env.d.ts) is left out of it.
+#
+# Dependencies, build output and local dev state.
+/node_modules
+/.next
+out/
+.wrangler/
+# Secrets: .dev.vars (wrangler) and any .env file. Never committed.
+.env*
+.dev.vars
+# Generated types and TypeScript's incremental build info.
+/next-env.d.ts
+/worker-configuration.d.ts
+*.tsbuildinfo
+
+# Personal data loaded by hand (database exports, health reports): never
+# committed.
+/database/seeds/
+# A copy of the production database (npm run db:pull): personal data too.
+/database/downloads/
+
+# Playwright (npm run e2e) output. e2e/screenshots/ holds the look of the last
+# layout change on this machine (the baseline each run compares against); each
+# run's screenshots go to e2e-screenshots-latest/, a changed page's old copy to
+# e2e-screenshots-previous/ and the change in red to e2e-screenshots-diff/.
+/e2e/screenshots/
+/e2e-screenshots-latest/
+/e2e-screenshots-previous/
+/e2e-screenshots-diff/
+/test-results/
+/playwright-report/
+
+# One-page screenshots from scripts/preview/shot.mjs.
+/preview/

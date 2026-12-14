@@ -1,0 +1,40 @@
+# Monthly dependency updates as grouped pull requests. Each PR runs the same
+# checks as a push (deploy.yml, without the deploy), so a green PR is safe to
+# merge into main.
+#
+# Starting point, not a shared copy: copy it to .github/dependabot.yml. A
+# project may pin more (a runtime version, a package that must stay on 5.3).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # A release must be a week old before it's proposed: a broken or
+    # compromised version is usually pulled by then.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      # Minor and patch updates together: one PR a month.
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+      # Majors (Next.js, React, TypeScript, wrangler, ...) in a PR of their own,
+      # as they may need code changes: merge it only after a careful look.
+      npm-major:
+        update-types: [major]
+    ignore:
+      # Bootstrap stays on 5.3 on purpose (the crew:bootstrap skill):
+      # patches only.
+      - dependency-name: bootstrap
+        update-types: [version-update:semver-major, version-update:semver-minor]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

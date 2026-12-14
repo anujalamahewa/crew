@@ -1,0 +1,41 @@
+# Cloudflare Pages headers: https://developers.cloudflare.com/pages/configuration/headers/
+# Starting point, not a shared copy: copy it to public/_headers and make the CSP
+# this site's own. Every project loads different origins, so there is nothing
+# to sync here. The security skill's "Headers and CSP checklist" says how to
+# find them; never copy another project's CSP without checking it.
+#
+# Required on /*: HSTS, nosniff, Referrer-Policy, X-Frame-Options and a
+# Permissions-Policy that matches the features the site uses (deny the rest).
+# A CSP starts at default-src 'self'; base-uri 'none'; object-src 'none';
+# form-action 'self'; frame-ancestors 'none', then adds only what the built
+# out/ really loads.
+
+# Content-hashed JS, CSS and fonts never change under the same URL.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The baseline. Next's static export emits inline bootstrap and theme scripts
+# and inline styles, so script-src and style-src need 'unsafe-inline' unless
+# the build computes hashes. Add external origins only after checking the
+# built HTML and the client code.
+#
+# Cloudflare Web Analytics is injected by the Pages dashboard, not by src/:
+# if the site has it, add https://static.cloudflareinsights.com to script-src
+# and https://cloudflareinsights.com to connect-src, or analytics stops
+# silently. (Do not add these two if the site doesn't use analytics.)
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
+
+# Keep the pages.dev copies out of search results; only the custom domain (or
+# the production alias while there is no custom domain) should be indexed.
+# Remove the production line if the pages.dev URL is the real site.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex

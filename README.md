@@ -108,7 +108,7 @@ A project sets its port in `package.json` (`"dev": "next dev -H 127.0.0.1 -p <po
 
 ### Warn when crew isn't installed, or a copied file drifts
 
-Committing `enabledPlugins` doesn't install the plugin: each machine still runs `/plugin install crew@crew-marketplace` once. Copy [`templates/.claude/hooks/check-crew.mjs`](templates/.claude/hooks/check-crew.mjs) to the project's `.claude/hooks/` and add a SessionStart hook to its `.claude/settings.json`. It never blocks the session. It checks `~/.claude/plugins/installed_plugins.json` for `crew@crew-marketplace` and, when it's missing, shows the install command and tells Claude. When it's installed, it compares the project's copies of the templates below with the installed plugin's and lists any that differ, or that are missing from a group the project uses (e2e, `scripts/db/`, `src/styles/`), so a fix made in one project's copy, or a template updated here, shows up at once. `node .claude/hooks/check-crew.mjs --sync` copies crew's versions over them (`npm run update:crew` runs it after updating the plugin). A file the project keeps its own version of on purpose goes under `own` in `.claude/crew-templates.json`, e.g. `{ "own": ["scripts/db/pull.mjs"] }`.
+Committing `enabledPlugins` doesn't install the plugin: each machine still runs `/plugin install crew@crew-marketplace` once. Copy [`templates/.claude/hooks/check-crew.mjs`](templates/.claude/hooks/check-crew.mjs) to the project's `.claude/hooks/` and add a SessionStart hook to its `.claude/settings.json`. It never blocks the session. It checks `~/.claude/plugins/installed_plugins.json` for `crew@crew-marketplace` and, when it's missing, shows the install command and tells Claude. When it's installed, it compares the project's copies of the templates below with the installed plugin's and lists any that differ, or that are missing from a group the project uses (e2e, `scripts/db/`, `scripts/repo/`, `src/styles/`, `src/lib/sign-in/` and the components), so a fix made in one project's copy, or a template updated here, shows up at once. `scripts/seo/pages.mjs` is always expected (the gate runs `seo:check`); `scripts/preview/shot.mjs` is expected in a project with `playwright.config.ts`. A starter (`e2e/project.ts`, `scripts/db/pull.json`, `_headers`, `_redirects`, the API middleware, the deploy workflow, Dependabot and `.gitignore`) is never compared or copied: the project's copy is its own. `node .claude/hooks/check-crew.mjs --sync` copies crew's versions over the shared files (`npm run update:crew` runs it after updating the plugin). A file the project keeps its own version of on purpose goes under `own` in `.claude/crew-templates.json`, e.g. `{ "own": ["scripts/db/pull.mjs"] }`.
 
 ```json
 "hooks": {
@@ -132,6 +132,8 @@ Also say in the project's `CLAUDE.md` that the `crew:*` agents come from this pl
 ## Templates
 
 Shared baselines in [`templates/`](templates/), at the paths they take in a project, copied unchanged (each says so at the top). What's project-specific lives in a small settings file beside them (`e2e/project.ts`, `scripts/db/pull.json`, the project's `globals.scss`), so updating a project is copying the shared files again: `node .claude/hooks/check-crew.mjs --sync`. Playground is the reference project: a change that's good for it and generic goes here.
+
+A few templates are starting points rather than shared copies: `_headers`, `_redirects`, the API middleware, the deploy workflow, `dependabot.yml` and `.gitignore`. They differ by project by design, so the hook never compares or copies them; copy one once, then it belongs to the project.
 
 ### Playwright screenshots: [`templates/e2e/`](templates/e2e/) and [`templates/playwright.config.ts`](templates/playwright.config.ts)
 
@@ -167,6 +169,20 @@ For a small site whose only sign-in is its admins'. Copy only the files the proj
 - [`templates/src/components/sign-in-card/sign-in-card.tsx`](templates/src/components/sign-in-card/sign-in-card.tsx): `<SignInCard next="/admin" notAdminMessage="…">why</SignInCard>`, the Google sign-in card for `/admin`. It shows the callback's `?auth_error=` once (`not_admin` shows `notAdminMessage`, which has a plain default; anything else "didn't finish") and takes it out of the URL.
 - [`templates/src/lib/use-json.ts`](templates/src/lib/use-json.ts): `useJson<T>(url, { refreshMs })` returns `[load, change]`: loading, error or ready, refreshed on the interval and when the tab comes back (only while it's visible), keeping the shown data when a refresh fails. Needs `getJson()` and `errorText()` from the project's `src/lib/client.ts`.
 - [`templates/src/lib/server/http.ts`](templates/src/lib/server/http.ts): `json()` (never cached) and `readBody()` (the JSON body as an object, or null) for Pages Functions.
+
+### Security headers, redirects and API middleware: starting points
+
+Copy one when the project needs it; it isn't synced, because every project's origins, public paths and history are its own.
+
+- [`templates/public/_headers`](templates/public/_headers): the security headers on `/*` (HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, CSP), the immutable cache for `/_next/static/*`, and `noindex` on the `*.pages.dev` copies. The CSP starts at `default-src 'self'`; add only the origins the built `out/` really loads (the security skill's checklist). Cloudflare Web Analytics and Google Maps are the two traps, and both are documented there.
+- [`templates/public/_redirects`](templates/public/_redirects): the rule format, with a permanent move kept straight to the final URL.
+- [`templates/functions/api/_middleware.ts`](templates/functions/api/_middleware.ts): deny-by-default JSON middleware for a project with crew's sign-in. A path and method missing from its `PUBLIC` map needs a signed-in admin; cross-site writes are refused; thrown errors and the Pages 404/405 become JSON, never cached; every response is `nosniff`, and JSON is `no-store`. `_headers` doesn't apply to Functions responses, so this is also where the API's headers belong. List the sign-in routes and the public reads before deploying, or the API locks everyone out.
+
+### Deploy workflow, Dependabot and `.gitignore`: starting points
+
+- [`templates/.github/workflows/deploy.yml`](templates/.github/workflows/deploy.yml): `npm ci` on Node 24, the Next.js cache, `npm run check`, then `wrangler pages deploy out` on `main` only. Pull requests (Dependabot's) run the checks without the deploy; `permissions: contents: read`, one deploy at a time. Set the Pages project name and keep a project's own extra steps.
+- [`templates/.github/dependabot.yml`](templates/.github/dependabot.yml): monthly npm and GitHub Actions groups, a 7-day cooldown, majors in their own PR, Bootstrap pinned to 5.3.
+- [`templates/.gitignore`](templates/.gitignore): build output, `.env*`/`.dev.vars`, generated types, local database copies (`database/downloads/`, `database/seeds/`), the four screenshot folders and `preview/`.
 
 ### December snow: [`templates/src/components/snow/`](templates/src/components/snow/)
 

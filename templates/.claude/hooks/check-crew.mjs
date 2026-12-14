@@ -44,12 +44,10 @@ const STARTERS = new Set([
 
 /**
  * Templates every project should have, even without another file in their
- * group: the gate runs `seo:check`, and the screenshots agent uses `preview`.
+ * group: the gate runs `seo:check`. The screenshots agent's preview copy is
+ * expected in a project with Playwright (see `drift`).
  */
-const ALWAYS = new Set([
-  "scripts/seo/pages.mjs",
-  "scripts/preview/shot.mjs",
-]);
+const ALWAYS = new Set(["scripts/seo/pages.mjs"]);
 
 /**
  * Templates that go together: a project that has any file of a group should
@@ -148,6 +146,7 @@ function drift(projectDir, templatesDir) {
       const group = groupOf(f);
       const used =
         ALWAYS.has(f) ||
+        (f.startsWith("scripts/preview/") && has("playwright.config.ts")) ||
         (group && templates.some((t) => groupOf(t) === group && has(t)));
       if (used) missing.push(f);
     }
