@@ -5,6 +5,7 @@ tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write
 model: sonnet
 effort: medium
 skills:
+  - crew:cloudflare
   - crew:security
   - security
 ---
