@@ -135,8 +135,9 @@ export function Snow({
       // Phones change height as the address bar slides: keep the pile then.
       if (widthChanged) {
         pile = new Float32Array(Math.ceil(width / COLUMN) + 1);
-        // One flake per 15px of width, at most 54 (40% fewer than 1 per 9px, 90).
-        const count = Math.min(54, Math.round(width / 15));
+        // One flake per 37.5px of width, at most 22 (60% fewer than 1 per
+        // 15px, 54, which was too busy).
+        const count = Math.min(22, Math.round(width / 37.5));
         flakes = Array.from({ length: count }, () => flake(true));
         melting = false;
       }
