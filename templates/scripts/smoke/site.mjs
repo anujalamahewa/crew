@@ -85,7 +85,7 @@ async function startServer() {
     {
       cwd: root,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+      env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" },
     },
   );
   /** @param {Buffer} chunk */

@@ -78,7 +78,13 @@ export async function startServer() {
       "--log-level",
       "warn",
     ],
-    { cwd: root, stdio: ["ignore", "pipe", "pipe"] },
+    {
+      cwd: root,
+      stdio: ["ignore", "pipe", "pipe"],
+      // Without CI, Wrangler 4.173 waits for interactive input on a
+      // static-only Pages project ("No Functions. Shimming...").
+      env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" },
+    },
   );
   // Read both pipes: unread, a full pipe would stall wrangler.
   output = [];
