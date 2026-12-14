@@ -3,12 +3,14 @@
 // 1. Checks that the plugin is installed for this project; if it isn't, it
 //    tells the user and Claude how to install it.
 // 2. Checks the files copied from crew's templates (e2e/, playwright.config.ts,
-//    scripts/db/, scripts/repo/, src/styles/, src/lib/sign-in/,
-//    src/lib/server/http.ts, src/lib/use-json.ts, src/components/snow/,
-//    src/components/snowman/, src/components/sign-in-card/, this hook):
+//    scripts/db/, scripts/repo/, scripts/seo/, scripts/preview/, src/styles/,
+//    src/lib/sign-in/, src/lib/server/http.ts, src/lib/use-json.ts,
+//    src/components/snow/, src/components/snowman/,
+//    src/components/sign-in-card/, this hook):
 //    any that differ from the installed plugin's copy, or are missing from a
-//    group the project uses, are listed for the user and Claude. A file the
-//    project keeps its own version of on purpose is listed under "own" in
+//    group the project uses (or are always needed, e.g. scripts/seo/pages.mjs),
+//    are listed for the user and Claude. A file the project keeps its own
+//    version of on purpose is listed under "own" in
 //    .claude/crew-templates.json (e.g. { "own": ["scripts/db/pull.mjs"] }).
 // Run with --sync (npm run update:crew does) to copy crew's versions over
 // those files; it prints what it copied.
@@ -29,7 +31,25 @@ const PLUGIN = "crew@crew-marketplace";
 /**
  * Templates that are starting points, filled in per project: never compared.
  */
-const STARTERS = new Set(["e2e/project.ts", "scripts/db/pull.json"]);
+const STARTERS = new Set([
+  "e2e/project.ts",
+  "scripts/db/pull.json",
+  "public/_headers",
+  "public/_redirects",
+  "functions/api/_middleware.ts",
+  ".github/workflows/deploy.yml",
+  ".github/dependabot.yml",
+  ".gitignore",
+]);
+
+/**
+ * Templates every project should have, even without another file in their
+ * group: the gate runs `seo:check`, and the screenshots agent uses `preview`.
+ */
+const ALWAYS = new Set([
+  "scripts/seo/pages.mjs",
+  "scripts/preview/shot.mjs",
+]);
 
 /**
  * Templates that go together: a project that has any file of a group should
@@ -38,6 +58,7 @@ const STARTERS = new Set(["e2e/project.ts", "scripts/db/pull.json"]);
 const GROUPS = [
   ["playwright.config.ts", "e2e/"],
   ["scripts/db/"],
+  ["scripts/repo/"],
   ["src/styles/"],
   ["src/lib/sign-in/"],
   ["src/components/snow/"],
@@ -126,7 +147,8 @@ function drift(projectDir, templatesDir) {
     } else {
       const group = groupOf(f);
       const used =
-        group && templates.some((t) => groupOf(t) === group && has(t));
+        ALWAYS.has(f) ||
+        (group && templates.some((t) => groupOf(t) === group && has(t)));
       if (used) missing.push(f);
     }
   }
@@ -148,10 +170,10 @@ if (!install) {
   }
   process.stdout.write(
     JSON.stringify({
-      systemMessage: `The crew plugin isn't installed for this project, so crew:build, crew:screenshots, crew:bootstrap, crew:seo, crew:api, crew:database and crew:security are missing. Run: ${installCmd} (then /reload-plugins).`,
+      systemMessage: `The crew plugin isn't installed for this project, so crew's agents and skills are missing. Run: ${installCmd} (then /reload-plugins).`,
       hookSpecificOutput: {
         hookEventName: "SessionStart",
-        additionalContext: `The crew plugin (${PLUGIN}) is not installed for this project, so the crew:build, crew:screenshots, crew:bootstrap, crew:seo, crew:api, crew:database and crew:security agents and skills CLAUDE.md relies on are unavailable. Before running checks, shipping, API, database or UI work, tell the user to run \`${installCmd}\` and then \`/reload-plugins\`. Don't recreate those agents locally.`,
+        additionalContext: `The crew plugin (${PLUGIN}) is not installed for this project, so the crew agents and skills CLAUDE.md relies on are unavailable. Before running checks, shipping, API, database, UI or security work, tell the user to run \`${installCmd}\` and then \`/reload-plugins\`. Don't recreate those agents locally.`,
       },
     }),
   );

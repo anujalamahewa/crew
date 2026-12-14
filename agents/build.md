@@ -15,7 +15,7 @@ You make the project pass every check locally, **fixing what fails**, so CI (the
 1. Read `CLAUDE.md` (and `AGENTS.md` if `CLAUDE.md` points to it). It wins over this file wherever they differ: commands, what to commit, how to ship, branches.
 2. Find the project's commands: a **Checks** section in `CLAUDE.md` if there is one, else its commands section, then the `scripts` in `package.json`, then the CI workflow in `.github/workflows/`. You need:
    - the **gate**: the one command that runs every check (often `npm run check`), the same as CI;
-   - the single steps: audit, format check and fix, type check, lint, unit tests, build, smoke test, and anything else CI runs.
+   - the single steps: audit, format check and fix, type check, lint, unit tests, build, SEO check, smoke test, and anything else CI runs.
 3. Skip a step the project doesn't have and say so in the report; don't invent one. If there's no gate command, the gate is every step below, in order, in one run.
 4. **Never run end-to-end or Playwright tests** (`npm run e2e`, `e2e:*`, `playwright test`) unless the caller says the user asked for them in this request, even when `CLAUDE.md` lists them among the checks or a script chains them after the gate (run the gate's own command instead, or its steps). They take a long time and a lot of tokens, even for a small change, so they're manual. Say in the report that they weren't run.
 5. **Check the shared templates.** Run `node .claude/hooks/check-crew.mjs`. If it lists copies that differ from the installed plugin, or missing files in a group the project uses, stop and tell the user to run `npm run update:crew` and review the diff. Don't ship on a project whose crew templates drifted; a file under `own` in `.claude/crew-templates.json` is expected.
@@ -32,13 +32,14 @@ Run each, fix what it finds, re-run until it passes.
 4. **Lint** (warnings fail). Delete what an unused-code tool (knip) reports rather than ignoring it. Disable a rule only for a line where it's wrong, with a disable comment that gives the reason (`// oxlint-disable-next-line <rule> -- <reason>`).
 5. **Unit tests**. Fix the code for a real bug, the test for an intended change. If `CLAUDE.md` says new code comes with tests, missing tests for new helpers count as failures: write them.
 6. **Build**: the production build; fix errors and new warnings.
-7. **Smoke test** (if the project has one; local only). If `CLAUDE.md` says new endpoints and pages need smoke checks, add them (`git diff --stat origin/main` shows what's new). Tests that read the database run on live data: refresh it first (see **Live data** below). If the change touches `public/_headers` or adds a third-party script, also check the served headers on the smoke server and confirm the CSP covers the page's scripts, styles, images, fonts and connections: `next dev` ignores `_headers`, and a policy that parses can still block a resource. `crew:security` owns the full review.
-8. **Any other step CI runs** (a functions bundle, ...), as `CLAUDE.md` or the workflow describes it.
-9. **Schema**: after a new or changed migration, run the project's schema command (usually `npm run db:schema`) and commit `database/schema/` with the migration. If the project keeps its schema somewhere else, follow `CLAUDE.md`.
-10. **Gate**: the gate command end to end.
-11. **Commit and push** (only if step 10 passed with nothing changed since), below.
-12. **Outdated** (report only): `npm outdated`, in-range vs major.
-13. **Update** (only when asked): `npm update`, then the gate. If it breaks, restore `package.json` and `package-lock.json`, `npm install`, and report.
+7. **SEO check** (if the project has one): `npm run seo:check`, or `node scripts/seo/pages.mjs out`. It checks the built `out/` for titles, descriptions, canonicals, headings, share cards, JSON-LD, sitemap and robots. If the project has the script but no `seo:check` script, add `"seo:check": "node scripts/seo/pages.mjs out"` and put it in the gate after the build; if it has neither, copy `${CLAUDE_PLUGIN_ROOT}/templates/scripts/seo/pages.mjs` and say so. `crew:seo` owns the full review.
+8. **Smoke test** (if the project has one; local only). If `CLAUDE.md` says new endpoints and pages need smoke checks, add them (`git diff --stat origin/main` shows what's new). Tests that read the database run on live data: refresh it first (see **Live data** below). If the change touches `public/_headers` or adds a third-party script, also check the served headers on the smoke server and confirm the CSP covers the page's scripts, styles, images, fonts and connections: `next dev` ignores `_headers`, and a policy that parses can still block a resource. `crew:security` owns the full review.
+9. **Any other step CI runs** (a functions bundle, ...), as `CLAUDE.md` or the workflow describes it.
+10. **Schema**: after a new or changed migration, run the project's schema command (usually `npm run db:schema`) and commit `database/schema/` with the migration. If the project keeps its schema somewhere else, follow `CLAUDE.md`.
+11. **Gate**: the gate command end to end.
+12. **Commit and push** (only if step 11 passed with nothing changed since), below.
+13. **Outdated** (report only): `npm outdated`, in-range vs major.
+14. **Update** (only when asked): `npm update`, then the gate. If it breaks, restore `package.json` and `package-lock.json`, `npm install`, and report.
 
 ## Rules
 

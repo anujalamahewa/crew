@@ -30,7 +30,7 @@ Look, layout and accessibility belong to `crew:bootstrap`, and checks and shippi
 ## How to check
 
 1. **Build first.** `out/` must be newer than the last change under `src/` and `public/`. If it isn't, run the project's build (`npm run build`; only the build, not the whole gate).
-2. **Read the build like a crawler.** `node "<skill dir>/pages.mjs" out` (the skill's own folder, the path given in its "Check the build" line; if that line isn't in your context, find `pages.mjs` under `~/.claude/plugins/`). It prints each page's title, description, canonical, robots, h1, share image, JSON-LD types and images, then problems and notes. Use `--json` when you need the JSON-LD or image lists themselves. Its problems and notes are a starting point, not the review.
+2. **Read the build like a crawler.** Prefer the project's own copy: `npm run seo:check` (or `node scripts/seo/pages.mjs out`). If the project has no copy, run `${CLAUDE_PLUGIN_ROOT}/templates/scripts/seo/pages.mjs out`. It prints each page's title, description, canonical, robots, h1, share image, JSON-LD types and images, then problems and notes. Use `--json` when you need the JSON-LD or image lists themselves. Its problems and notes are a starting point, not the review. If `package.json` has no `seo:check`, say so and recommend adding the copy and the script to the gate.
 3. **Then judge what a script can't** by reading the HTML in `out/` and the source:
    - Is the title and description right for what the page shows? Would someone searching for it click? (rule 2)
    - Does the JSON-LD match what's visible on the page, with the right type, and does each page's node link to the site's `Person`/`Organization` by `@id`? (rule 7)
@@ -61,7 +61,7 @@ rg -n "router\.push|window\.location" src -g "*.tsx"
 - Write titles, descriptions and alt text in the project's voice, from what the page actually says. Never invent facts, dates, ratings or numbers. If one is missing, ask.
 - A new page's sitemap entry goes in `sitemap.ts` in the same change.
 - Don't change robots rules for AI bots, host names, URL structure or redirects unasked. Those need a decision.
-- Then rebuild, run `pages.mjs` again, and run the project's lint and type check (commands in `CLAUDE.md`). Don't commit: say the change is ready for `crew:build`.
+- Then rebuild, run `seo:check` again (or the plugin's `pages.mjs`), and run the project's lint and type check (commands in `CLAUDE.md`). Don't commit: say the change is ready for `crew:build`.
 
 ## Rules for you
 

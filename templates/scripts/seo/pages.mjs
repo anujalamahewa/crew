@@ -5,9 +5,11 @@
 //
 //   node pages.mjs [out-dir] [--json]
 //
-// No dependencies. It reads HTML that Next.js generated, so simple patterns
-// are enough; it isn't a general HTML parser. Exit code 1 when a page has a
+// Run it as `npm run seo:check` after the build (it needs out/). No
+// dependencies. It reads HTML that Next.js generated, so simple patterns are
+// enough; it isn't a general HTML parser. Exit code 1 when a page has a
 // blocking problem (listed under "Problems").
+// Shared baseline from crew's templates: don't edit per project.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";

@@ -1,0 +1,40 @@
+# Validates the plugin and its marketplace manifest on every push and pull
+# request. This is the same `claude plugin validate .` the README's Develop
+# section runs; a warning (the version and LICENSE notes) doesn't fail it, but
+# a broken agent or skill frontmatter, a missing file or bad JSON does.
+name: Validate plugin
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code
+
+      - name: Validate the plugin and marketplace
+        run: claude plugin validate .
+
+      - name: Check every Node template parses
+        run: |
+          find templates -name '*.mjs' -print0 |
+            while IFS= read -r -d '' file; do node --check "$file"; done

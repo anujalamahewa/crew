@@ -84,7 +84,7 @@ The agents and skills are generic. Each project keeps its own details:
 - **`.claude/theme.md`**: only the project's own theme values (colours, extra type tokens, anything that differs from the skill's shared theme), its components, motion and allowed exceptions (UI findings left for later go in the workspace `backlog.md`, in the folder above the repo). Start from [`skills/bootstrap/theme-template.md`](skills/bootstrap/theme-template.md).
 - **A pull script** (`npm run db:pull`) when the project has a database: it replaces the local database (and files such as photos) with a fresh copy of production, read-only on production. Tests and screenshots always run on live data, never seeded samples; `build` writes the script if it's missing.
 - **Playwright screenshots** (for `screenshots`): each run writes `e2e-screenshots-latest/<device>/`, a changed page replaces its kept `e2e/screenshots/<device>/` copy, the old one goes to `e2e-screenshots-previous/<device>/` and the change in red to `e2e-screenshots-diff/<device>/`. All four folders go in `.gitignore` (`/e2e/screenshots/`, `/e2e-screenshots-latest/`, `/e2e-screenshots-previous/`, `/e2e-screenshots-diff/`): the screenshots show the local database, so they never go in git.
-- **SEO decisions** in `CLAUDE.md`: the site URL, where metadata and JSON-LD live, the share images, which pages are private. `crew:seo` checks the built `out/` with the skill's `pages.mjs` (`node <plugin>/skills/seo/pages.mjs out`), which needs nothing installed.
+- **SEO decisions** in `CLAUDE.md`: the site URL, where metadata and JSON-LD live, the share images, which pages are private. `crew:seo` checks the built `out/` with `scripts/seo/pages.mjs` (copied from crew's templates, no dependencies), run as `npm run seo:check` and included in the gate after the build. Starting points for a new site's metadata, JSON-LD, sitemap, robots and share card are in [`skills/seo/templates/`](skills/seo/templates/).
 - **API and database decisions** in `CLAUDE.md`: the access map, error shape, database name and binding, migration and schema commands, a shared-database prefix and the rows that are never deleted. `crew:api`, `crew:database` and `crew:security` read them before touching a route or a table.
 - **Project-only rules stay in `CLAUDE.md`** (and `.claude/theme.md`), not in a project agent. Every agent and skill lives here; a project that has its own `api`, `database` or other agent moves its project-specific rules into `CLAUDE.md` and deletes the copy.
 
@@ -181,6 +181,14 @@ Optional, beside `<Snow>`: `<Snowman />` in the root layout, after `<Snow>`. A s
 - `check-repo.mjs` (`npm run lint:repo`): empty files, folders and config variables, CSS Module classes defined but unused or used but undefined (re-exports followed), raw font sizes in modules and inline styles, form fields under 16px. A file that must use raw sizes says `check-repo: raw font sizes allowed` in a comment.
 - `update-crew.ps1` (`npm run update:crew`): updates or installs the plugin for the project, then syncs the templates.
 
+### SEO check: [`templates/scripts/seo/pages.mjs`](templates/scripts/seo/pages.mjs)
+
+`npm run seo:check`, after the build: `"seo:check": "node scripts/seo/pages.mjs out"`. It reads every page in `out/` the way a crawler does (no JavaScript), prints its title, description, canonical, robots, h1, share card, JSON-LD and images, then checks the sitemap and robots.txt against them. It exits 1 on a blocking problem. Add it to the gate after the build and before smoke, so CI catches it too. `--json` prints the raw data.
+
+### One-page preview: [`templates/scripts/preview/shot.mjs`](templates/scripts/preview/shot.mjs)
+
+`node scripts/preview/shot.mjs /offers --device=phone --dark` screenshots one page against the running dev or smoke server, to `preview/` (gitignored), and prints console errors and failed requests. `--full`, `--browser=webkit`, `--width`/`--height`, `--wait` and `--strict` (exit 1 on a browser problem) are there for a quick check before the full e2e run.
+
 ### Smoke test: [`templates/scripts/smoke/site.mjs`](templates/scripts/smoke/site.mjs)
 
 `npm run smoke`, the last step of `npm run check`, after the build (`"smoke": "node scripts/smoke/site.mjs"`, with `npm run db:migrate:local && ` first in a project with a database). It serves `out/` with `wrangler pages dev` on the project's `PORT` (from `e2e/project.ts`; functions, `_headers` and `_redirects` included; a local database, never production) and checks that every page in `out/` answers 200 as HTML with exactly one `<h1>` and JSON-LD that parses, that every local file a page links (`src`, `href`, `srcset`) answers, and that every file in `public/` and `out/`'s top level answers without being an HTML page. Project-specific checks go in `scripts/smoke/site.json` (optional): `{ "expect": { "/": ["text"] }, "noH1": ["/path"], "api": ["/api/path"] }`. Playground keeps its own, larger smoke test (`scripts/smoke/run.mjs`).
@@ -233,3 +241,5 @@ Repos elsewhere keep the global (work) identity. With `core.hooksPath` pointing 
 claude plugin validate .
 claude --plugin-dir .      # try local changes without pushing
 ```
+
+CI (`.github/workflows/ci.yml`) runs `claude plugin validate .` and `node --check` on every Node template on each push and pull request. A warning such as the missing version or LICENSE doesn't fail it; a broken frontmatter, missing file or invalid JSON does.

@@ -11,7 +11,11 @@ Shared rules for small Next.js sites built with `output: 'export'` and served by
 
 ## Check the build
 
-`node ${CLAUDE_SKILL_DIR}/pages.mjs out` (after the project's build) lists every page's title, description, canonical, robots, h1, share image, JSON-LD types and images. It then checks them against the sitemap and robots.txt. It exits 1 on a blocking problem. Add `--json` for the raw data. The project's smoke test already checks one `<h1>` and parsable JSON-LD per page. This checks the rest.
+`npm run seo:check` (or `node scripts/seo/pages.mjs out`, after the project's build) lists every page's title, description, canonical, robots, h1, share image, JSON-LD types and images. It then checks them against the sitemap and robots.txt. It exits 1 on a blocking problem. Add `--json` for the raw data. The script is copied from crew's templates (`scripts/seo/pages.mjs`); when the project doesn't have it, run `${CLAUDE_PLUGIN_ROOT}/templates/scripts/seo/pages.mjs out`. Add `"seo:check": "node scripts/seo/pages.mjs out"` to `package.json` and to the gate after the build and before smoke, so CI runs it too. The project's smoke test already checks one `<h1>` and parsable JSON-LD per page. This checks the rest.
+
+## Start a new site
+
+Copy the templates in `${CLAUDE_PLUGIN_ROOT}/skills/seo/templates/`: `site.ts` (URL, name, description, social handles), `metadata.ts` (root layout metadata), `json-ld.tsx` (the escaping `<JsonLd>` helper and the site graph), `sitemap.ts`, `robots.ts` and `opengraph-image.tsx`. Replace every `<placeholder>`, keep `dynamic = "force-static"` on the routes, and check the result with `seo:check`. The `_headers` and `_redirects` starting points are in `${CLAUDE_PLUGIN_ROOT}/templates/public/`.
 
 ## The rules
 

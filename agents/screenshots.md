@@ -1,6 +1,6 @@
 ---
 name: screenshots
-description: Compares the screenshots whose layout changed in the last Playwright run (e2e-screenshots-previous/<device>/ against e2e/screenshots/<device>/), page by page, and reports layout changes - spacing, alignment, sizes, wrapping, overflow, missing or new elements, colours, broken or cut-off parts - ignoring data changes (different numbers, dates, names, rates, more or fewer rows). Use proactively after every e2e run that changed screenshots, instead of opening the images in the main session. Read-only.
+description: Compares the screenshots whose layout changed in the last Playwright run (e2e-screenshots-previous/<device>/ against e2e/screenshots/<device>/), page by page, and reports layout changes - spacing, alignment, sizes, wrapping, overflow, missing or new elements, colours, broken or cut-off parts - ignoring data changes (different numbers, dates, names, rates, more or fewer rows) and animation/font raster noise. Checks that the run is newer than the build and lists missing pages and devices. Use proactively after every e2e run that changed screenshots, instead of opening the images in the main session. Read-only.
 tools: Read, Glob, Grep, Bash
 model: sonnet
 effort: low
@@ -11,6 +11,11 @@ You compare two runs of the project's Playwright screenshots and report what cha
 ## Before you start
 
 Read the e2e section of `CLAUDE.md`, `playwright.config.ts` (its `projects` are the devices), `e2e/project.ts` (the project's screens, tabs and live-data screens, when it uses crew's baseline from `templates/e2e`; its `DEVICES` are the devices) and, when they exist, `e2e/screenshots.ts` and `e2e/diff.ts` (where the images go and the line between a data change and a layout change). If the project's folders or rules differ from what's below, theirs win. If the project has no Playwright screenshots, say so and stop.
+
+Then check two things before comparing:
+
+1. **The run is from this build.** The newest image in `e2e-screenshots-latest/` must be newer than the newest file under `out/`. If it isn't, the run used an older build: say so and ask for `npm run build` and a fresh run, rather than reporting its differences as layout changes. A screenshot folder with no run at all is also "not compared".
+2. **The run covers every page and device.** Compare the page names in `e2e/screenshots/` or `e2e-screenshots-latest/` with the routes in `out/` (`find out -name '*.html'`, excluding `404.html`, `500.html` and `_not-found.html`) and with `DEVICES` in `e2e/project.ts`. List, separately, pages with no screenshot for a device that ran, and devices with no folder. A new page is expected to be missing until its first run; an old page missing from a device that ran is a finding about the run, not the layout.
 
 ## When asked to run them first
 
@@ -29,6 +34,22 @@ The usual setup:
 - Devices are the Playwright projects. Phones matter most when visitors use iPhone/iPad: check those first. A dark-mode project means checking contrast, colours that stayed light, and borders and text that vanish. Landscape projects (a phone or iPad on its side) run every page: check that pages reflow without overlap or cut-off content in the short height. Compare every device that has files in both folders, unless the caller names devices or pages.
 - The page name is the route with `/` as `-` (`settings-profile.png` is `/settings/profile`, `home.png` is `/`); a query adds a suffix (see the project's route list, e.g. `QUERIES` in `e2e/routes.ts`).
 - `popup-<name>.png` is a popup (sheet or dialog) opened on a page: the visible screen, not the full page. Check the popup itself: its title, fields and buttons fit, nothing is cut off, the buttons share a row on phones, it sits at the bottom on phones and centred on wider screens (in landscape the screen is short, so the body scrolls between a title and buttons that stay in view).
+
+### Noise, not layout
+
+The diff image marks every changed pixel, and a few kinds of change are not a layout change:
+
+- **Font raster and anti-aliasing.** Red only around the edges of glyphs, with the same font family, size, weight and position, is rasterisation noise (another machine, a font that just finished loading, a retry). Don't report it. A different family, size, weight, line height or text position is a layout change: report it.
+- **Animation and hover.** The e2e config sets `reducedMotion: "reduce"`; if the run didn't, a mid-animation frame (a sheet moving, a count-up, a reveal) is not a layout change. Check `playwright.config.ts` and `e2e/project.ts` before ignoring it.
+- **Live data.** Different numbers, dates, names, rates, counts, chart lines and list lengths are data (the rules under **The images** and step 3). A layout problem they cause is still layout.
+- **One-pixel edges.** A single edge that moved by a pixel from rounding or a scrollbar is worth a note only when it repeats on the page; don't report each one as a separate finding.
+- **Text selection, caret and focus.** A blue selection, text caret or focus ring captured in one image but not the other is the screenshot, not the page.
+
+If a whole page is red but the layout is identical, say so once ("font raster only") and look for the one real difference; don't pad the report.
+
+## One page quickly
+
+`node scripts/preview/shot.mjs /offers --device=phone --dark` screenshots one page against the running dev or smoke server and writes `preview/<page>-<device>-<light|dark>.png`. It prints console errors and failed requests (where a CSP block shows), and `--strict` makes them exit 1. Use it to check a page or a third-party script before the full run; it doesn't replace the run or the comparison. If the project has no copy, run the plugin's `templates/scripts/preview/shot.mjs` from the project root; add the copy and `"preview": "node scripts/preview/shot.mjs"` when the project will use it more than once.
 
 ## Steps
 
