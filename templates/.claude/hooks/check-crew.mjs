@@ -148,10 +148,10 @@ if (!install) {
   }
   process.stdout.write(
     JSON.stringify({
-      systemMessage: `The crew plugin isn't installed for this project, so crew:build and crew:bootstrap are missing. Run: ${installCmd} (then /reload-plugins).`,
+      systemMessage: `The crew plugin isn't installed for this project, so crew:build, crew:screenshots, crew:bootstrap and crew:seo are missing. Run: ${installCmd} (then /reload-plugins).`,
       hookSpecificOutput: {
         hookEventName: "SessionStart",
-        additionalContext: `The crew plugin (${PLUGIN}) is not installed for this project, so the crew:build and crew:bootstrap agents and the crew:bootstrap skill CLAUDE.md relies on are unavailable. Before running checks, shipping or UI work, tell the user to run \`${installCmd}\` and then \`/reload-plugins\`. Don't recreate those agents locally.`,
+        additionalContext: `The crew plugin (${PLUGIN}) is not installed for this project, so the crew:build, crew:screenshots, crew:bootstrap and crew:seo agents and skills CLAUDE.md relies on are unavailable. Before running checks, shipping or UI work, tell the user to run \`${installCmd}\` and then \`/reload-plugins\`. Don't recreate those agents locally.`,
       },
     }),
   );

@@ -11,7 +11,7 @@ crew is a Claude Code plugin. Install it in a project and Claude gets a small te
 - **bootstrap** knows the UI rules (Bootstrap 5.3, light and dark mode, phone first, motion, accessibility, copy) and reviews or fixes UI changes against them.
 - **seo** knows the search, sharing and AI-search rules (metadata, canonicals, share cards, JSON-LD, sitemap, images, AI crawlers) and reviews or fixes pages against them, reading the built site the way a crawler does.
 
-The agents and the skill are generic. Each project keeps only what makes it different (its commands, colours, components and exceptions) in its own `CLAUDE.md` and `.claude/theme.md`.
+The agents and the skills are generic. Each project keeps only what makes it different (its commands, colours, components and exceptions) in its own `CLAUDE.md` and `.claude/theme.md`.
 
 ## Why it exists
 
@@ -86,7 +86,7 @@ A project agent with the same name as a crew agent is a separate agent (`build` 
 
 ### Local ports
 
-Every project on my machine has its own port in 8790–8795, so they can all run at once without one project's pages reaching another's API. They're the only local addresses the Google sign-in client and the Maps browser key allow (exact `http://127.0.0.1:<port>/api/auth/callback` redirect URIs), so every local server, `npm run dev` included, listens on `127.0.0.1` and is opened at `127.0.0.1`, never `localhost`. A project's dev and test servers share its port, so stop `npm run dev` before a smoke or e2e run. If something already answers on the port when the e2e tests start, a public site (`SIGN_IN_AS` null) runs against it and leaves it running; a site with sign-in stops at once with an error, since that server doesn't know the run's `E2E_SECRET`.
+Every project on my machine has its own port in 8790–8796, so they can all run at once without one project's pages reaching another's API. They're the only local addresses the Google sign-in client and the Maps browser key allow (exact `http://127.0.0.1:<port>/api/auth/callback` redirect URIs), so every local server, `npm run dev` included, listens on `127.0.0.1` and is opened at `127.0.0.1`, never `localhost`. A project's dev and test servers share its port, so stop `npm run dev` before a smoke or e2e run. If something already answers on the port when the e2e tests start, a public site (`SIGN_IN_AS` null) runs against it and leaves it running; a site with sign-in stops at once with an error, since that server doesn't know the run's `E2E_SECRET`.
 
 | Port | Project                                                           | `dev:api` (internal) |
 | ---- | ----------------------------------------------------------------- | -------------------- |
@@ -95,7 +95,8 @@ Every project on my machine has its own port in 8790–8795, so they can all run
 | 8792 | where-is-ashani: `npm run dev` and e2e server                     | 8781                 |
 | 8793 | anuja-lamahewa-app: `npm run dev`, smoke and e2e server on `out/` | (no API)             |
 | 8794 | where-is-jess: `npm run dev` and e2e server on `out/`             | 8782                 |
-| 8795 | spare (exploring with an extra `wrangler pages dev`)              |                      |
+| 8795 | manishka-jayasundera: `npm run dev`, smoke and e2e server on `out/` | (no API)             |
+| 8796 | spare (exploring with an extra `wrangler pages dev`)              |                      |
 
 A project sets its port in `package.json` (`"dev": "next dev -H 127.0.0.1 -p <port>"`) and `e2e/project.ts` (`PORT`). `next dev` proxies `/api` to the project's own `wrangler pages dev` (`dev:api` in `package.json`, the proxy in `next.config.ts`); that port is only used inside the machine, so it isn't in Google's lists. A new project takes the spare port, and its URI goes into the Google client first.
 
