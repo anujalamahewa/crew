@@ -85,6 +85,17 @@ html {
   );
 }
 
+// Desktop (lg, 992px, and up): pages use the whole window with 1.5rem
+// margins, not a 960-1200px column centred in empty space. Phones and tablets
+// keep Bootstrap's widths. The header and footer use .container too, so they
+// line up with the page.
+@include media-breakpoint-up(lg) {
+  .container {
+    --bs-gutter-x: 3rem;
+    max-width: none;
+  }
+}
+
 body {
   background-color: var(--bs-tertiary-bg);
   // Taps get their own feedback (press animations, :active styles).

@@ -33,7 +33,7 @@ Data loading, API calls and security are out of scope. Stay on markup, styles, m
 ## Severity
 
 - **Blocking:** doesn't work or locks people out. A `data-bs-*` attribute or Bootstrap JS (rule 1: does nothing here), a v4 class (rule 3: silently unstyled), text unreadable in one mode (rule 5), a control with no accessible name or a clickable `div` (rule 7), a form field under 16px (rule 9: iPhone zoom). Accessibility lockouts: focus escapes a dialog or never returns to its opener, the page behind a dialog is still tabbable, a dialog can't be closed with Escape, a field has no label, a keyboard user can't operate a tab/menu/segmented control, an error isn't announced, or 200% zoom hides content.
-- **Should fix:** chips or pills that link to another page instead of tabs (rule 10), deprecated 5.3 classes, raw markup where a shared component fits, static inline styles, an alert without a `role`, a Bootstrap class restyled outside a local class, off-theme buttons or cards, touch targets under 44px. Accessibility: a missing `aria-describedby`/`aria-invalid`, an unlabeled dialog, a toast without `role="status"`/`"alert"`, a font edge or hover-only interaction, contrast under 4.5:1 (3:1 for large text and UI), no forced-colours check, a missing image `width`/`height`, a lazy-loaded hero, or a `next/image` that won't export without `unoptimized` or a loader.
+- **Should fix:** chips or pills that link to another page instead of tabs (rule 10), deprecated 5.3 classes, raw markup where a shared component fits, static inline styles, an alert without a `role`, a Bootstrap class restyled outside a local class, off-theme buttons or cards, touch targets under 44px, a page narrower than `.container` (a `col-lg-8` or fixed `max-width` page column) or one without `PageColumn`'s `<h1>` plus description line, or a page title that's a nickname rather than the page's name (rule 6). Accessibility: a missing `aria-describedby`/`aria-invalid`, an unlabeled dialog, a toast without `role="status"`/`"alert"`, a font edge or hover-only interaction, contrast under 4.5:1 (3:1 for large text and UI), no forced-colours check, a missing image `width`/`height`, a lazy-loaded hero, or a `next/image` that won't export without `unoptimized` or a loader.
 - **Needs a decision:** anything that changes the look app-wide (a new theme value, a shared component's markup, a Bootstrap upgrade). List it; never fix it unasked.
 
 ## Searches
@@ -51,7 +51,8 @@ rg -n "style=\{\{" src -g "*.tsx"
 # 5 fixed colours, dim primary, hex outside globals.scss
 rg -n "\b(bg-(light|dark|white|black)|text-(dark|light|white|black|primary)|text-bg-(light|dark)|table-(light|dark)|btn-(light|dark|outline-primary)|border-(light|dark|white))\b" src -g "*.tsx"
 rg -n "#[0-9a-fA-F]{3,8}\b" src -g "*.module.css" -g "*.tsx"
-# 6 breakpoints that miss Bootstrap's
+# 6 breakpoints that miss Bootstrap's; page columns narrower than .container
+rg -n "col-lg-8|col-xl-8|max-width: ?[0-9.]+rem" src/app src/components/page-column -g "*.tsx" -g "*.css"
 rg -n "max-width: ?(576|768|992|1200|1400)px|min-width: ?(575|767|991|1199|1399)px" src -g "*.css" -g "*.scss"
 # 7 alerts (check each has a role), clickable non-buttons
 rg -n "alert alert-" src -g "*.tsx"
