@@ -38,8 +38,8 @@ crew fixes that by keeping one copy in one repo:
 | `crew:api`         | agent | Builds, reviews and tests the Pages Functions API, its validation and its access map. For projects with `functions/`. |
 | `crew:database`    | agent | Manages D1 migrations, schema and data health; read-only on production. For projects with a D1 binding.           |
 | `crew:d1`          | skill | D1 and Wrangler rules: bindings, batches, migrations, schema, backups, shared databases and production safety.    |
-| `crew:security`    | agent | Reviews auth, access, input, uploads, headers, secrets and dependencies; fixes them when asked.                    |
-| `crew:security`    | skill | Security rules: sign-in, sessions, CSRF, SQL, uploads, CSP, secrets and personal data.                             |
+| `crew:security`    | agent | Reviews auth, access, input, uploads, headers/CSP (including what the CSP blocks), secrets and dependencies; fixes them when asked. |
+| `crew:security`    | skill | Security rules: sign-in, sessions, CSRF, SQL, uploads, headers/CSP, secrets and personal data.                     |
 
 Built for Next.js (static export) + React + Bootstrap 5.3 from Sass + Motion, Cloudflare Pages Functions, D1 and R2, used mostly on phones.
 
