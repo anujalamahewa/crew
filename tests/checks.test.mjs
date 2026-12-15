@@ -3,7 +3,7 @@
 // matching - a regex broken by a refactor, an allow comment that stops
 // working - fails here, not in a project.
 //
-//   node --test tests/
+//   node --test "tests/*.test.mjs"
 //
 // Each fixture is a temp folder with the script at the path it takes in a
 // project (scripts/repo/...), so the script's `import.meta.dirname/../..` root

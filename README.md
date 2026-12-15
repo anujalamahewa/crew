@@ -286,7 +286,7 @@ Repos elsewhere keep the global (work) identity. With `core.hooksPath` pointing 
 ```
 claude plugin validate .
 claude --plugin-dir .      # try local changes without pushing
-node --test tests/         # the check scripts against fixtures
+node --test "tests/*.test.mjs"         # the check scripts against fixtures
 ```
 
-CI (`.github/workflows/ci.yml`) runs `claude plugin validate .`, `node --check` on every Node script under `templates/`, `skills/` and `tests/`, and `node --test tests/` on each push and pull request. The tests build a throwaway project with git, copy a check script to the path it takes in a project, and assert that a clean fixture passes, a violation is reported, and an allow comment silences it, so a rule that stops matching fails here rather than in a project. A warning such as the missing version doesn't fail it; a broken frontmatter, missing file or invalid JSON does. The project is MIT licensed ([`LICENSE`](LICENSE)).
+CI (`.github/workflows/ci.yml`) runs `claude plugin validate .`, `node --check` on every Node script under `templates/`, `skills/` and `tests/`, and `node --test "tests/*.test.mjs"` on each push and pull request. The tests build a throwaway project with git, copy a check script to the path it takes in a project, and assert that a clean fixture passes, a violation is reported, and an allow comment silences it, so a rule that stops matching fails here rather than in a project. A warning such as the missing version doesn't fail it; a broken frontmatter, missing file or invalid JSON does. The project is MIT licensed ([`LICENSE`](LICENSE)).

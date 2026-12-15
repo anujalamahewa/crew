@@ -41,4 +41,4 @@ jobs:
             while IFS= read -r -d '' file; do node --check "$file"; done
 
       - name: Test the check scripts
-        run: node --test tests/
+        run: node --test "tests/*.test.mjs"
