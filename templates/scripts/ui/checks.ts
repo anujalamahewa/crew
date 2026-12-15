@@ -9,6 +9,7 @@
 // Shared baseline from crew's templates: don't edit per project.
 
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ElementHandle, Locator, Page } from "@playwright/test";
 
@@ -475,11 +476,13 @@ type AxeBuilderConstructor = new (options: { page: Page }) => AxeBuilder;
 
 /**
  * Loads @axe-core/playwright only when the project installed it. The import is
- * by path so a project without it still type-checks and runs the rest.
+ * by path so a project without it still type-checks and runs the rest. Not from
+ * import.meta.url: Playwright loads this file as CommonJS, and import.meta makes
+ * Node read it as an ES module, which fails.
  */
 async function loadAxe(): Promise<AxeBuilderConstructor | null> {
   try {
-    const require = createRequire(import.meta.url);
+    const require = createRequire(join(process.cwd(), "package.json"));
     const file = require.resolve("@axe-core/playwright");
     const loaded = (await import(pathToFileURL(file).href)) as {
       default?: AxeBuilderConstructor;
