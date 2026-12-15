@@ -15,7 +15,8 @@ This project's part of the `crew:bootstrap` skill (from the [crew](https://githu
 ## Setup
 
 - `layout.tsx` wraps pages in `<main className="container <...>">`, loads Poppins and sets `data-bs-theme` before first paint (<how: a toggle, the system setting>).
-- `npm run lint:repo` (`scripts/repo/check-repo.mjs`) fails on a raw font size and on a form field under 16px.
+- `npm run lint:repo` (`scripts/repo/check-repo.mjs`) fails on a raw font size, a form field under 16px, a fixed theme colour, a raw hex, `motion.*`, a literal inline style, `!important` and a removed outline. `npm run lint:out` (`scripts/repo/check-out.mjs`) does the same after a build for Bootstrap JS and v4/deprecated classes in `out/`.
+- `npm run ui:audit` renders every screen and popup in the devices below, writes `e2e-ui/<device>/report.md` with screenshots and a cross-page frame table. `FRAME_EXCEPTIONS` in `e2e/project.ts` lists pages with their own layout (<e.g. "/", "/map">).
 
 ## Typography
 
@@ -44,6 +45,7 @@ Hover, active and focus colours are derived from these by Bootstrap. Status colo
 
 Shared components in `src/components/` to reuse before writing markup (rule 2), e.g.:
 
+- `<PageHeader>` (`src/components/page-header/`, crew's starter): the one `<h1>`, the description line, an optional action and a slot for tabs; every normal page uses it on the full `.container` width
 - `<Sheet>`: dialogs and bottom sheets, title left and close (X) right
 - `<ConfirmDialog>`: "Are you sure?"
 - `<Tabs>`: between sub-pages

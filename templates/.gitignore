@@ -34,3 +34,6 @@ out/
 
 # One-page screenshots from scripts/preview/shot.mjs.
 /preview/
+
+# The UI audit's reports and annotated screenshots (npm run ui:audit).
+/e2e-ui/

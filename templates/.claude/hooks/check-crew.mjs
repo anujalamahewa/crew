@@ -3,10 +3,10 @@
 // 1. Checks that the plugin is installed for this project; if it isn't, it
 //    tells the user and Claude how to install it.
 // 2. Checks the files copied from crew's templates (e2e/, playwright.config.ts,
-//    scripts/db/, scripts/repo/, scripts/seo/, scripts/preview/, src/styles/,
-//    src/lib/sign-in/, src/lib/server/http.ts, src/lib/use-json.ts,
-//    src/components/snow/, src/components/snowman/,
-//    src/components/sign-in-card/, this hook):
+//    playwright.ui.config.ts, scripts/db/, scripts/repo/, scripts/seo/,
+//    scripts/preview/, scripts/ui/, src/styles/, src/lib/sign-in/,
+//    src/lib/server/http.ts, src/lib/use-json.ts, src/components/snow/,
+//    src/components/snowman/, src/components/sign-in-card/, this hook):
 //    any that differ from the installed plugin's copy, or are missing from a
 //    group the project uses (or are always needed, e.g. scripts/seo/pages.mjs),
 //    are listed for the user and Claude. A file the project keeps its own
@@ -43,6 +43,17 @@ const STARTERS = new Set([
 ]);
 
 /**
+ * Starter folders: a component copied once, then the project's own. The page
+ * header is adapted per project (its motion wrapper, its spacing), so syncing
+ * would overwrite a working version.
+ */
+const STARTER_DIRS = ["src/components/page-header/"];
+
+/** Templates that are starting points, filled in per project: never compared. */
+const isStarter = (file) =>
+  STARTERS.has(file) || STARTER_DIRS.some((dir) => file.startsWith(dir));
+
+/**
  * Templates every project should have, even without another file in their
  * group: the gate runs `seo:check`. The screenshots agent's preview copy is
  * expected in a project with Playwright (see `drift`).
@@ -55,6 +66,7 @@ const ALWAYS = new Set(["scripts/seo/pages.mjs"]);
  */
 const GROUPS = [
   ["playwright.config.ts", "e2e/"],
+  ["playwright.ui.config.ts", "scripts/ui/"],
   ["scripts/db/"],
   ["scripts/repo/"],
   ["src/styles/"],
@@ -133,7 +145,7 @@ const text = (file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 function drift(projectDir, templatesDir) {
   const own = ownFiles(projectDir);
   const templates = filesUnder(templatesDir).filter(
-    (f) => !STARTERS.has(f) && !own.has(f),
+    (f) => !isStarter(f) && !own.has(f),
   );
   const has = (f) => existsSync(join(projectDir, f));
   const differ = [];
@@ -147,6 +159,9 @@ function drift(projectDir, templatesDir) {
       const used =
         ALWAYS.has(f) ||
         (f.startsWith("scripts/preview/") && has("playwright.config.ts")) ||
+        ((f.startsWith("scripts/ui/") ||
+          f === "playwright.ui.config.ts") &&
+          has("playwright.config.ts")) ||
         (group && templates.some((t) => groupOf(t) === group && has(t)));
       if (used) missing.push(f);
     }
