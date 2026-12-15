@@ -51,13 +51,13 @@ Every project gets one port in **8790–8796** from the crew README's "Local por
 
 ## 3. Copy the shared templates
 
-After the plugin is installed, `node .claude/hooks/check-crew.mjs --sync` copies the shared files (`e2e/`, `playwright.config.ts`, `scripts/db/`, `scripts/repo/`, `scripts/seo/`, `scripts/preview/`, `src/styles/`, `src/lib/sign-in/`, `src/lib/server/http.ts`, `src/lib/use-json.ts`, the components, the hook). Don't edit those copies: change crew and re-sync.
+After the plugin is installed, `node .claude/hooks/check-crew.mjs --sync` copies the shared files (`e2e/`, `playwright.config.ts`, `playwright.ui.config.ts`, `scripts/db/`, `scripts/repo/`, `scripts/seo/`, `scripts/preview/`, `scripts/ui/`, `src/styles/`, `src/lib/sign-in/`, `src/lib/server/http.ts`, `src/lib/use-json.ts`, the components, the hook). Don't edit those copies: change crew and re-sync.
 
 Then fill the starters by hand (the hook never copies them):
 
 - **`e2e/project.ts`** (copied with the e2e group): `PORT`, `DEVICES`, `SIGN_IN_AS` (an admin who sees every page, or null), `BINDINGS` for the test server, `SERVER` when the project needs its own, `QUERIES` (a query that is a screen, and an example path for each dynamic route), `TABS`, `DATA_SCREENS` (live data, logs, maps, countdowns), `EXPECTED_FAILURES`, `BEFORE_SCREENSHOT`, `POPUPS`.
 - **`scripts/db/pull.json`**: `database` (the `database_name` in `wrangler.toml`), `tablePrefix` for a shared database (e.g. `ashani_`), and the R2 `files` queries; `[]` when there's no database or no files.
-- **`.claude/theme.md`** from `skills/bootstrap/theme-template.md`: the project's values, components, motion and allowed exceptions. It wins over the bootstrap skill; keep it in step with `globals.scss`.
+- **`.claude/theme.md`** from `skills/bootstrap/theme-template.md`: the project's values, components, motion and allowed exceptions. It wins over the bootstrap skill; keep it in step with `globals.scss`. If the project uses the starter page header, copy `templates/src/components/page-header/` (both files) into `src/components/page-header/` and add `<PageHeader>` under **Components**; the hook never syncs it, so it belongs to the project.
 - **`public/_headers`** and **`public/_redirects`** only when needed, from `templates/public/`: the CSP is the project's own (find its real origins), redirects are the project's history.
 - **`functions/api/_middleware.ts`** from `templates/functions/api/` for a project with crew's sign-in: list every public path and method; everything else is admin-only.
 - **`.github/workflows/deploy.yml`**, **`.github/dependabot.yml`**, **`.gitignore`** from `templates/`: set the Pages project name, keep a scheduled rebuild or Worker deploy the project had, and keep the ignore lines it needs.
@@ -81,25 +81,28 @@ Every project needs a **gate**: one command that runs what CI runs, in order, an
     "test": "node scripts/repo/vitest.mjs",
     "smoke": "node scripts/smoke/site.mjs",
     "seo:check": "node scripts/seo/pages.mjs out",
+    "lint:out": "node scripts/repo/check-out.mjs",
+    "csp:check": "node scripts/repo/check-csp.mjs",
     "e2e": "playwright test",
     "e2e:mobile": "npm run e2e -- --project=mobile --project=mobile-landscape --project=mobile-landscape-dark --project=mobile-dark",
+    "ui:audit": "playwright test -c playwright.ui.config.ts",
     "audit": "npm audit",
-    "check": "npm run audit && npm run format:check && npm run typecheck && npm run lint && npm test && npm run build && npm run seo:check && npm run smoke",
+    "check": "npm run audit && npm run format:check && npm run typecheck && npm run lint && npm test && npm run build && npm run lint:out && npm run seo:check && npm run csp:check && npm run smoke",
     "update:crew": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/repo/update-crew.ps1",
     "crew": "npm run update:crew && npm run check"
   }
 }
 ```
 
-Drop a step the project doesn't have and say so in `CLAUDE.md`; don't add `e2e` to the gate (it is manual, slow and shows local data). A project with a D1 database puts `npm run db:migrate:local && ` before the smoke script. A project with an API adds a Functions bundle check if it wants one. `seo:check` runs after `build` and before `smoke` so CI catches metadata on the real `out/`.
+Drop a step the project doesn't have and say so in `CLAUDE.md`; don't add `e2e` or `ui:audit` to the gate (they are manual, slow and show local data). A project with a D1 database puts `npm run db:migrate:local && ` before the smoke script. A project with an API adds a Functions bundle check if it wants one. `lint:out` runs after `build` and reads the built `out/`; `seo:check` follows; `csp:check` compares `public/_headers` with the built pages when the project has a CSP; `smoke` is last.
 
-Dependencies: Next 16, React 19, TypeScript, `bootstrap` `~5.3`, `motion`, `sass`, `wrangler`, `prettier`, `oxlint`, `knip`, `@playwright/test`, `pixelmatch`, `pngjs`, `@types/pngjs`; `vitest` only when there are unit tests. Use the versions the other projects use, not a random latest.
+Dependencies: Next 16, React 19, TypeScript, `bootstrap` `~5.3`, `motion`, `sass`, `wrangler`, `prettier`, `oxlint`, `knip`, `@playwright/test`, `pixelmatch`, `pngjs`, `@types/pngjs`; `vitest` only when there are unit tests. `@axe-core/playwright` is optional, for the UI audit's accessibility pass; install it when the project wants axe findings (`npm install -D @axe-core/playwright`), otherwise the audit says it is missing and runs the rest. Use the versions the other projects use, not a random latest.
 
 ## 5. Configure knip, TypeScript and gitignore
 
-- `knip.jsonc`: `entry` includes `scripts/*/*.mjs`, `e2e/**/*.spec.mts` and (when present) `src/lib/sign-in/*.ts`; `project` covers `src/**/*.{ts,tsx,scss,sass}`, `scripts/**/*.mjs`, `e2e/**/*.{ts,mts}`; `ignoreDependencies` includes `wrangler` when `e2e/server.ts` runs it by path; `ignoreExportsUsedInFile: true`. Add a worker folder's entry if the project has one.
+- `knip.jsonc`: `entry` includes `scripts/*/*.mjs`, `e2e/**/*.spec.mts`, `scripts/ui/**/*.spec.mts` and (when present) `src/lib/sign-in/*.ts`; `project` covers `src/**/*.{ts,tsx,scss,sass}`, `scripts/**/*.mjs`, `e2e/**/*.{ts,mts}`, `scripts/ui/**/*.mts`; `ignoreDependencies` includes `wrangler` when `e2e/server.ts` runs it by path and `@axe-core/playwright` when it is optional; `ignoreExportsUsedInFile: true`. Add a worker folder's entry if the project has one.
 - `tsconfig.json`: strict, the `@/*` path, and `include` covers `src`, `e2e` types and `worker-configuration.d.ts` where a binding is used. A `tsconfig.scripts.json` for `.mjs` scripts when the main config doesn't check them.
-- `.gitignore`: the starter's lines (`.env*`, `.dev.vars`, `out/`, `.next`, `.wrangler`, generated types, `database/downloads/`, `database/seeds/`, the four screenshot folders, `preview/`). Keep a generated type file that the project commits on purpose out of the ignore.
+- `.gitignore`: the starter's lines (`.env*`, `.dev.vars`, `out/`, `.next`, `.wrangler`, generated types, `database/downloads/`, `database/seeds/`, the four screenshot folders, `preview/`, `e2e-ui/`). Keep a generated type file that the project commits on purpose out of the ignore.
 - `next.config.ts`: `output: "export"` in production, the dev-only `/api` rewrite to `dev:api`, `images.unoptimized: true` (or a custom loader), and the Bootstrap 5.3 Sass deprecation allowances. Don't put `headers`, `redirects` or `rewrites` in the production config: a static export doesn't support them.
 
 ## 6. Write CLAUDE.md
@@ -108,8 +111,8 @@ The file the agents and Claude read first. Keep these sections, with the project
 
 - **What this is** / **The project**: what the site is, who it's for, the one or two flows that matter.
 - **Stack**: Next 16 static export, React, TypeScript, Bootstrap 5.3 from Sass, Motion, Cloudflare Pages, Pages Functions, D1/R2 bindings, Node version, and anything unusual (a shared database, a map key).
-- **Commands**: dev, dev:api, build, format, typecheck, lint, test, smoke, seo:check, e2e, db commands, update:crew. Say which port and that the site is opened at `127.0.0.1`.
-- **Checks**: **Gate:** `npm run check` and what it runs; the single steps; what isn't in it (e2e, screenshots) and why; **Test-server port**; where project-specific smoke checks live; a note that `_headers` is not applied by `next dev` and that Functions set their own.
+- **Commands**: dev, dev:api, build, format, typecheck, lint, lint:repo, lint:out, test, smoke, seo:check, csp:check, e2e, ui:audit, db commands, update:crew. Say which port and that the site is opened at `127.0.0.1`.
+- **Checks**: **Gate:** `npm run check` and what it runs; the single steps; what isn't in it (e2e, the UI audit) and why; **Test-server port**; where project-specific smoke checks live; a note that `_headers` is not applied by `next dev` and that Functions set their own; the route list for the UI audit (`e2e/project.ts` + `FRAME_EXCEPTIONS`).
 - **Deployment**: the CI workflow, the Pages project name, the secrets it needs, whether a migration ships with a push and who applies it, and the push policy ("always push a finished change to main once the gate passes" unless the project says otherwise). Say no manual deploy when CI owns it.
 - **Git workflow**: the branch (`main`), the commit style, what must not be committed, and the push rule. A project without this section gets one.
 - **Sign-in and access** (when there is sign-in): who may sign in, where the admin list and viewer list live, what is public, which routes are admin-only, the session cookie and its secret, the callback URLs.
@@ -121,8 +124,8 @@ Keep it current: a changed port, gate, route or access rule is a `CLAUDE.md` cha
 ## 7. Run the gate and ship
 
 1. `npm install`, `npm run format`, then `npm run check`. Fix what fails; a warning fails oxlint.
-2. `npm run build`, then `npm run smoke`: every page answers, one `<h1>`, JSON-LD parses, `_headers` is served. `npm run seo:check` after the build.
-3. Install Playwright once (`npx playwright install webkit chromium`) and run `npm run e2e` **only when the user asks**: it pulls local data and writes screenshots.
+2. `npm run build`, then `npm run lint:out`, `npm run seo:check` and (when the project has a CSP) `npm run csp:check`, then `npm run smoke`: every page answers, one `<h1>`, JSON-LD parses, `_headers` is served, and the built HTML is free of Bootstrap JS and deprecated classes.
+3. Install Playwright once (`npx playwright install webkit chromium`) and run `npm run e2e` and `npm run ui:audit` **only when the user asks**: they pull local data, take screenshots and write `e2e-ui/`. Read the audit's `e2e-ui/<device>/report.md` and annotated screenshots, not just the exit code.
 4. Commit and push. Watch the first CI run; it is the real proof that the gate, the deploy and the secrets are set up.
 5. Open the live site on a phone: the home page, a private page signed out, a write, and the console. Check the served headers (`curl -sI`) for HSTS, CSP and `nosniff`.
 

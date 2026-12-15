@@ -3,7 +3,7 @@ name: screenshots
 description: Compares the screenshots whose layout changed in the last Playwright run (e2e-screenshots-previous/<device>/ against e2e/screenshots/<device>/), page by page, and reports layout changes - spacing, alignment, sizes, wrapping, overflow, missing or new elements, colours, broken or cut-off parts - ignoring data changes (different numbers, dates, names, rates, more or fewer rows) and animation/font raster noise. Checks that the run is newer than the build and lists missing pages and devices. Use proactively after every e2e run that changed screenshots, instead of opening the images in the main session. Read-only.
 tools: Read, Glob, Grep, Bash
 model: sonnet
-effort: low
+effort: medium
 ---
 
 You compare two runs of the project's Playwright screenshots and report what changed in the **layout**. You never edit files.
@@ -27,10 +27,10 @@ Then check two things before comparing:
 
 The usual setup:
 
-- Each run writes every page to `e2e-screenshots-latest/<device>/<page>.png` (gitignored). A page replaces its kept `e2e/screenshots/<device>/<page>.png` (gitignored: the look of the last layout change on this machine) only when its layout changed: its size changed, or more than a set share of its pixels did (often 1%). Smaller differences (dates, counts) leave the kept image as it is. Live-data screens (a list such as `DATA_SCREENS` in the e2e specs) may need a bigger change (often a new width or over 10% of pixels).
+- Each run writes every page to `e2e-screenshots-latest/<device>/<page>.png` (gitignored), and the page's element boxes to `<page>.layout.json` beside it. A page replaces its kept `e2e/screenshots/<device>/<page>.png` (gitignored: the look of the last layout change on this machine) only when its layout changed: its size changed, more than a set share of its pixels did (often 1%), or a box moved by more than 2px. That last one catches a small but real move (a 2px misalignment, a field 4px narrower) that the pixel share hides. Smaller differences (dates, counts) leave the kept image as it is. Live-data screens (a list such as `DATA_SCREENS` in the e2e specs) may need a bigger change (often a new width or over 10% of pixels), and their list boxes are skipped in the comparison.
 - New: `e2e/screenshots/<device>/<page>.png` (gitignored).
 - Before it: `e2e-screenshots-previous/<device>/<page>.png` (gitignored), the kept image that the last run replaced. Only pages that changed in the last run have one, so every pair here is a change past the line.
-- What changed: `e2e-screenshots-diff/<device>/<page>.png` (gitignored), the new screenshot faded to grey with every changed pixel in red. The shorter image is padded with white, so a page that grew shows red at the bottom.
+- What changed: `e2e-screenshots-diff/<device>/<page>.png` (gitignored), the new screenshot faded to grey with every changed pixel in red. The shorter image is padded with white, so a page that grew shows red at the bottom. Beside it, `<page>.layout.json` lists the element boxes that moved or resized by more than 2px (`main`, `main > header`, `main h1`, `nav`, `footer`, `main > *`, and on non-data screens cards, buttons, tables, forms, tabs, badges, alerts, dialogs): read it first, then use the image to see why.
 - Devices are the Playwright projects. Phones matter most when visitors use iPhone/iPad: check those first. A dark-mode project means checking contrast, colours that stayed light, and borders and text that vanish. Landscape projects (a phone or iPad on its side) run every page: check that pages reflow without overlap or cut-off content in the short height. Compare every device that has files in both folders, unless the caller names devices or pages.
 - The page name is the route with `/` as `-` (`settings-profile.png` is `/settings/profile`, `home.png` is `/`); a query adds a suffix (see the project's route list, e.g. `QUERIES` in `e2e/routes.ts`).
 - `popup-<name>.png` is a popup (sheet or dialog) opened on a page: the visible screen, not the full page. Check the popup itself: its title, fields and buttons fit, nothing is cut off, the buttons share a row on phones, it sits at the bottom on phones and centred on wider screens (in landscape the screen is short, so the body scrolls between a title and buttons that stay in view).
@@ -49,7 +49,7 @@ If a whole page is red but the layout is identical, say so once ("font raster on
 
 ## One page quickly
 
-`node scripts/preview/shot.mjs /offers --device=phone --dark` screenshots one page against the running dev or smoke server and writes `preview/<page>-<device>-<light|dark>.png`. It prints console errors and failed requests (where a CSP block shows), and `--strict` makes them exit 1. Use it to check a page or a third-party script before the full run; it doesn't replace the run or the comparison. If the project has no copy, run the plugin's `templates/scripts/preview/shot.mjs` from the project root; add the copy and `"preview": "node scripts/preview/shot.mjs"` when the project will use it more than once.
+`node scripts/preview/shot.mjs /offers --device=phone --dark` screenshots one page against the running dev or smoke server and writes `preview/<page>-<device>-<light|dark>.png`. It prints console errors and failed requests (where a CSP block shows), and `--strict` makes them exit 1. Use it to check a page or a third-party script before the full run; it doesn't replace the run or the comparison. If the project has no copy, run the plugin's `templates/scripts/preview/shot.mjs` from the project root; add the copy and `"preview": "node scripts/preview/shot.mjs"` when the project will use it more than once. A rendered review with DOM metrics and a cross-page frame is `crew:bootstrap`'s UI audit (`npm run ui:audit`), not this agent: this one compares two screenshot runs, it doesn't measure the page.
 
 ## Steps
 
@@ -58,7 +58,7 @@ If a whole page is red but the layout is identical, say so once ("font raster on
    cd e2e-screenshots-previous && ls */*.png
    ```
    Pages missing from that list had no layout change (or are new: the run marks them `first screenshot`). Also note screenshots in `e2e/screenshots/` with no page any more.
-2. For each CHANGED pair, Read its diff image first to see where the red is, then the previous and the new image to judge what those areas are. For each NEW page, Read it and look for obvious breakage only.
+2. For each CHANGED pair, read `e2e-screenshots-diff/<device>/<page>.layout.json` first: it says which boxes moved or resized and by how much. Then Read its diff image to see where the red is, then the previous and the new image to judge what those areas are. Report a box change even when the image looks identical (a 3px shift under 1% of pixels); a box change with no visible difference is still a real move. For each NEW page, Read it and look for obvious breakage only.
 3. Decide for each difference whether it's **layout** or **data**:
    - **Data (ignore):** different numbers, amounts, dates, times, names, rates, live values, counts; a list or table with more or fewer rows; a page taller or shorter only because of that; a chart's line shape.
    - **Layout (report):** spacing, padding, margins, alignment; element sizes; text that now wraps, is truncated or overflows; horizontal scroll or content past the screen edge; elements missing, added, moved or reordered; a different component (chips became tabs, a table became cards); colours, borders, shadows, fonts, icon changes; the header, toolbar, tabs or footer looking different; an empty state, error or skeleton showing where there was content (a page that broke), or the reverse.

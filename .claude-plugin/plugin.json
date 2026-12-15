@@ -1,7 +1,8 @@
 {
   "name": "crew",
-  "description": "A pit crew for Next.js + Bootstrap projects on Cloudflare: build (check, fix, ship), review (read-only diff review), screenshots (Playwright layout diffs), bootstrap (UI rules), seo (search, sharing and AI search), api (Pages Functions), database (D1), security (auth, access, headers, secrets), and the bootstrap, a11y, seo, d1, cloudflare, nextjs, security, testing, performance, setup and docs skills.",
+  "description": "A pit crew for Next.js + Bootstrap projects on Cloudflare: build (check, fix, ship), review (read-only diff review), screenshots (Playwright layout diffs), bootstrap (rendered UI review), seo (search, sharing and AI search), api (Pages Functions), database (D1), security (auth, access, headers, secrets), performance (Core Web Vitals, bundle, images), and the bootstrap, a11y, seo, d1, cloudflare, nextjs, security, testing, performance, setup and docs skills. Commands: /crew:ui (rendered UI audit) and /crew:ship (review, UI audit, gate, deploy check).",
   "author": { "name": "Anuja Lamahewa" },
+  "license": "MIT",
   "homepage": "https://github.com/anujalamahewa/crew",
   "repository": "https://github.com/anujalamahewa/crew",
   "keywords": ["nextjs", "bootstrap", "playwright", "seo", "cloudflare", "d1", "security", "agents"]

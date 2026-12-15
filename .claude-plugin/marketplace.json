@@ -6,7 +6,7 @@
     {
       "name": "crew",
       "source": "./",
-      "description": "Build, review, screenshots, bootstrap, seo, api, database and security agents, and the bootstrap, a11y, seo, d1, cloudflare, nextjs, security, testing, performance, setup and docs skills."
+      "description": "Build, review, screenshots, bootstrap (rendered UI review), seo, api, database, security and performance agents, the /crew:ui and /crew:ship commands, and the bootstrap, a11y, seo, d1, cloudflare, nextjs, security, testing, performance, setup and docs skills."
     }
   ]
 }

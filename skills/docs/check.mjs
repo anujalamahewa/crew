@@ -239,6 +239,50 @@ if (has(".claude/theme.md")) {
   note("No .claude/theme.md; a Bootstrap project should list its values there.");
 }
 
+// --- theme components ------------------------------------------------------
+// A component the theme tells the next change to reuse must still exist (and
+// keep its name). The section is the list under "## Components".
+
+if (has(".claude/theme.md")) {
+  const theme = read(".claude/theme.md");
+  const section =
+    theme.split(/^##\s+Components\s*$/m)[1]?.split(/^##\s+/m)[0] ?? "";
+  if (!section) note(".claude/theme.md has no Components section to check.");
+  const components = has("src/components") ? filesUnder("src/components") : [];
+  const exportsName = (name) => {
+    const pattern = new RegExp(
+      `export\\s+(?:default\\s+)?(?:function|const|class)\\s+${name}\\b`,
+    );
+    return components
+      .filter((file) => /\.(tsx?|jsx?)$/.test(file))
+      .some((file) => pattern.test(read(file)));
+  };
+  for (const line of section.split(/\r?\n/)) {
+    for (const match of line.matchAll(/src\/components\/[A-Za-z0-9._/-]+/g)) {
+      const path = match[0].replace(/[.,;:)]+$/, "");
+      if (!has(path))
+        problem(
+          `.claude/theme.md names ${path}, but it doesn't exist. Add the component or fix the path.`,
+        );
+    }
+    // A line with a src/components/ path was checked above; don't repeat it.
+    if (!/^\s*-\s/.test(line) || /src\/components\//.test(line)) continue;
+    const name = line.match(/<([A-Z]\w+)>/)?.[1];
+    if (!name) continue;
+    const kebab = name
+      .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+      .toLowerCase();
+    const exists =
+      has(`src/components/${kebab}`) ||
+      components.some((file) => basename(file, ".tsx") === kebab) ||
+      exportsName(name);
+    if (!exists)
+      problem(
+        `.claude/theme.md lists <${name}>, but no src/components/${kebab}/ or export ${name} exists. Add the component or remove it from the theme.`,
+      );
+  }
+}
+
 // --- crew template list ----------------------------------------------------
 
 if (has(".claude/crew-templates.json")) {

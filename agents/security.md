@@ -7,7 +7,6 @@ effort: medium
 skills:
   - crew:cloudflare
   - crew:security
-  - security
 ---
 
 You own the project's security: who gets in, what they may reach, what reaches the database or a browser, and what a response tells an attacker. By default you check and report. You change code only when the caller explicitly asks you to fix.
@@ -41,7 +40,7 @@ Authorization, input validation and headers are in scope. Dependency and UI revi
    - images, fonts, `data:`/`blob:`, service workers and workers;
    - inline scripts/styles from Next, the theme script and Bootstrap/Motion;
    - scripts injected by the dashboard (read the live HTML, GET only) - Cloudflare Web Analytics is the common one.
-   Check `Permissions-Policy` against the code (`geolocation`, `getUserMedia`, `capture`), and check `frame-ancestors`/`X-Frame-Options`, `base-uri`, `object-src`, `form-action` and HSTS. If a library needs `'unsafe-eval'` or extra origins (Google Maps), require a `CLAUDE.md` exception and don't copy it to another project. Confirm the headers are served by `wrangler pages dev` or the smoke server: `next dev` ignores `_headers`, and Pages Functions responses don't get them.
+   Check `Permissions-Policy` against the code (`geolocation`, `getUserMedia`, `capture`), and check `frame-ancestors`/`X-Frame-Options`, `base-uri`, `object-src`, `form-action` and HSTS. If a library needs `'unsafe-eval'` or extra origins (Google Maps), require a `CLAUDE.md` exception and don't copy it to another project. Confirm the headers are served by `wrangler pages dev` or the smoke server: `next dev` ignores `_headers`, and Pages Functions responses don't get them. Run `npm run csp:check` (`scripts/repo/check-csp.mjs`) after a build: it compares the policy with the origins and inline scripts/styles in `out/`, and catches a missing origin before a visitor does. It can't see a runtime-only origin (an API the client calls, dashboard analytics); check those by reading the code and the live HTML.
 6. **Secrets and personal data.** Search `src/`, `functions/`, `public/` and the built `out/`; check that `NEXT_PUBLIC_*` values are meant to be public; check `.gitignore`.
 7. **Dependencies.** Run `npm audit` and `npm audit --omit=dev` only to report; `crew:build` owns the fix. Note an advisory that ships, with the chain (`npm ls <pkg>`).
 8. Greps for the source of a finding:

@@ -9,8 +9,11 @@ crew is a Claude Code plugin. Install it in a project and Claude gets a small te
 - **build** runs every check CI would run, fixes what fails, then commits and pushes.
 - **review** reads a change before it ships, reports what is wrong with a file and line, and never edits or runs the gate.
 - **screenshots** looks at the pages whose layout changed in the last Playwright run and says what changed, ignoring changes that are only data.
-- **bootstrap** knows the UI rules (Bootstrap 5.3, light and dark mode, phone first, motion, accessibility, copy) and reviews or fixes UI changes against them.
+- **bootstrap** reviews UI from the rendered page, not the source alone: a Playwright audit of the built `out/` measures the DOM, contrasts colours, checks focus and axe, and compares each page's frame with the site's other pages, with an annotated screenshot per finding.
 - **seo** knows the search, sharing and AI-search rules (metadata, canonicals, share cards, JSON-LD, sitemap, images, AI crawlers) and reviews or fixes pages against them, reading the built site the way a crawler does.
+- **performance** measures the built site (Core Web Vitals, bundle, fonts, images) before and after a change instead of guessing.
+
+Two commands wrap the common runs: `/crew:ui <route>` is the rendered UI audit, and `/crew:ship` is review → UI audit → gate → deploy check.
 
 The skills hold the deeper knowledge the agents and Claude reach for: Cloudflare and Next.js, D1 and security, accessibility, testing and performance, setup and docs. The agents and the skills are generic. Each project keeps only what makes it different (its commands, colours, components and exceptions) in its own `CLAUDE.md` and `.claude/theme.md`.
 
@@ -30,14 +33,17 @@ crew fixes that by keeping one copy in one repo:
 
 | Name               | Kind  | What it does                                                                                                      |
 | ------------------ | ----- | ----------------------------------------------------------------------------------------------------------------- |
-| `crew:build`       | agent | Runs every check CI runs (audit, format, types, lint, tests, build, smoke), fixes what fails, commits and pushes. |
+| `crew:build`       | agent | Runs every check CI runs (audit, format, types, lint, tests, build, built-output, SEO, CSP, smoke), fixes what fails, commits, pushes and looks at the deployed change. |
 | `crew:review`      | agent | Read-only review of a change: logic, data, errors, API/security, UI states, tests and unintended changes.         |
-| `crew:screenshots` | agent | Compares the last Playwright run's changed screenshots and reports layout changes, ignoring data changes.         |
-| `crew:bootstrap`   | agent | Reviews UI changes against the bootstrap and a11y rules; fixes them when asked.                                   |
+| `crew:screenshots` | agent | Compares the last Playwright run's changed screenshots and layout boxes and reports layout changes, ignoring data changes. |
+| `crew:bootstrap`   | agent | Renders the built site (screenshots, DOM metrics, contrast, focus, axe) and compares pages' frames; reports and fixes UI. |
 | `crew:seo`         | agent | Reviews pages against the seo rules by reading the built `out/`; fixes them when asked.                           |
 | `crew:api`         | agent | Builds, reviews and tests the Pages Functions API, its validation and its access map. For projects with `functions/`. |
 | `crew:database`    | agent | Manages D1 migrations, schema and data health; read-only on production. For projects with a D1 binding.           |
 | `crew:security`    | agent | Reviews auth, access, input, uploads, headers/CSP (including what the CSP blocks), secrets and dependencies; fixes them when asked. |
+| `crew:performance` | agent | Measures LCP, CLS, INP, the bundle, fonts and images on the built site, reports findings and fixes them when asked. |
+| `/crew:ui`         | command | Runs `crew:bootstrap`'s rendered UI audit for one route or the whole site.                                       |
+| `/crew:ship`       | command | Review, UI audit when the change is visual, the gate, then a look at the deployed result.                        |
 | `crew:bootstrap`   | skill | Bootstrap 5.3 (Sass), Motion, light/dark, layout, accessibility and design rules for building UI.                 |
 | `crew:a11y`        | skill | WCAG 2.2 AA: dialogs, forms, live regions, keyboard, contrast, zoom/reflow, reduced motion and target sizes.      |
 | `crew:seo`         | skill | Search, sharing and AI-search rules: metadata, canonicals, Open Graph, JSON-LD, sitemap, images, AI crawlers.     |
@@ -90,13 +96,13 @@ To turn it on for everyone who opens a project, commit this to the project's `.c
 The agents and skills are generic. Each project keeps its own details:
 
 - **`CLAUDE.md`**: stack, conventions, and the commands. The `build` agent looks for a **Checks** section (else the commands section, then `package.json` scripts, then the CI workflow): the gate command that runs everything (e.g. `npm run check`) and the single steps. Deployment and migration rules go here too. `CLAUDE.md` always wins over the plugin.
-- **`.claude/theme.md`**: only the project's own theme values (colours, extra type tokens, anything that differs from the skill's shared theme), its components, motion and allowed exceptions (UI findings left for later go in the workspace `backlog.md`, in the folder above the repo). Start from [`skills/bootstrap/theme-template.md`](skills/bootstrap/theme-template.md).
+- **`.claude/theme.md`**: only the project's own theme values (colours, extra type tokens, anything that differs from the skill's shared theme), its components, motion and allowed exceptions (UI findings left for later go in the workspace `backlog.md`, in the folder above the repo). Start from [`skills/bootstrap/theme-template.md`](skills/bootstrap/theme-template.md). A normal page uses the project's page header (`PageHeader` from `templates/src/components/page-header/`, copied once and then the project's own); every page shares the same `<h1>`, description line and `.container` width.
 - **A pull script** (`npm run db:pull`) when the project has a database: it replaces the local database (and files such as photos) with a fresh copy of production, read-only on production. Tests and screenshots always run on live data, never seeded samples; `build` writes the script if it's missing.
-- **Playwright screenshots** (for `screenshots`): each run writes `e2e-screenshots-latest/<device>/`, a changed page replaces its kept `e2e/screenshots/<device>/` copy, the old one goes to `e2e-screenshots-previous/<device>/` and the change in red to `e2e-screenshots-diff/<device>/`. All four folders go in `.gitignore` (`/e2e/screenshots/`, `/e2e-screenshots-latest/`, `/e2e-screenshots-previous/`, `/e2e-screenshots-diff/`): the screenshots show the local database, so they never go in git.
+- **Playwright screenshots** (for `screenshots`): each run writes `e2e-screenshots-latest/<device>/`, with each page's element boxes in `<page>.layout.json`; a changed page replaces its kept `e2e/screenshots/<device>/` copy, the old one goes to `e2e-screenshots-previous/<device>/` and the change in red to `e2e-screenshots-diff/<device>/` beside a `layout.json` of the boxes that moved. All four folders go in `.gitignore` (`/e2e/screenshots/`, `/e2e-screenshots-latest/`, `/e2e-screenshots-previous/`, `/e2e-screenshots-diff/`): the screenshots show the local database, so they never go in git.
 - **SEO decisions** in `CLAUDE.md`: the site URL, where metadata and JSON-LD live, the share images, which pages are private. `crew:seo` checks the built `out/` with `scripts/seo/pages.mjs` (copied from crew's templates, no dependencies), run as `npm run seo:check` and included in the gate after the build. Starting points for a new site's metadata, JSON-LD, sitemap, robots and share card are in [`skills/seo/templates/`](skills/seo/templates/).
 - **API and database decisions** in `CLAUDE.md`: the access map, error shape, database name and binding, migration and schema commands, a shared-database prefix and the rows that are never deleted. `crew:api`, `crew:database` and `crew:security` read them before touching a route or a table.
 - **Project-only rules stay in `CLAUDE.md`** (and `.claude/theme.md`), not in a project agent. Every agent and skill lives here; a project that has its own `api`, `database` or other agent moves its project-specific rules into `CLAUDE.md` and deletes the copy.
-- **Docs that match the code**: `crew:docs` checks the required `CLAUDE.md` sections, the gate and every `npm run` it names, the dev/test/API ports, `.claude/theme.md` against `src/`, and the files under `own` in `.claude/crew-templates.json`. Run it after a command, port, theme or route change. `crew:setup` walks through a new project end to end.
+- **Docs that match the code**: `crew:docs` checks the required `CLAUDE.md` sections, the gate and every `npm run` it names, the dev/test/API ports, `.claude/theme.md` against `src/` (including that every component it names still exists), and the files under `own` in `.claude/crew-templates.json`. Run it after a command, port, theme or route change. `crew:setup` walks through a new project end to end.
 
 A project's old agent with the same name as a crew agent is a separate agent (`build` vs `crew:build`), so remove it when switching to the plugin.
 
@@ -118,7 +124,7 @@ A project sets its port in `package.json` (`"dev": "next dev -H 127.0.0.1 -p <po
 
 ### Warn when crew isn't installed, or a copied file drifts
 
-Committing `enabledPlugins` doesn't install the plugin: each machine still runs `/plugin install crew@crew-marketplace` once. Copy [`templates/.claude/hooks/check-crew.mjs`](templates/.claude/hooks/check-crew.mjs) to the project's `.claude/hooks/` and add a SessionStart hook to its `.claude/settings.json`. It never blocks the session. It checks `~/.claude/plugins/installed_plugins.json` for `crew@crew-marketplace` and, when it's missing, shows the install command and tells Claude. When it's installed, it compares the project's copies of the templates below with the installed plugin's and lists any that differ, or that are missing from a group the project uses (e2e, `scripts/db/`, `scripts/repo/`, `src/styles/`, `src/lib/sign-in/` and the components), so a fix made in one project's copy, or a template updated here, shows up at once. `scripts/seo/pages.mjs` is always expected (the gate runs `seo:check`); `scripts/preview/shot.mjs` is expected in a project with `playwright.config.ts`. A starter (`e2e/project.ts`, `scripts/db/pull.json`, `_headers`, `_redirects`, the API middleware, the deploy workflow, Dependabot and `.gitignore`) is never compared or copied: the project's copy is its own. `node .claude/hooks/check-crew.mjs --sync` copies crew's versions over the shared files (`npm run update:crew` runs it after updating the plugin). A file the project keeps its own version of on purpose goes under `own` in `.claude/crew-templates.json`, e.g. `{ "own": ["scripts/db/pull.mjs"] }`.
+Committing `enabledPlugins` doesn't install the plugin: each machine still runs `/plugin install crew@crew-marketplace` once. Copy [`templates/.claude/hooks/check-crew.mjs`](templates/.claude/hooks/check-crew.mjs) to the project's `.claude/hooks/` and add a SessionStart hook to its `.claude/settings.json`. It never blocks the session. It checks `~/.claude/plugins/installed_plugins.json` for `crew@crew-marketplace` and, when it's missing, shows the install command and tells Claude. When it's installed, it compares the project's copies of the templates below with the installed plugin's and lists any that differ, or that are missing from a group the project uses (e2e, `playwright.ui.config.ts`/`scripts/ui/`, `scripts/db/`, `scripts/repo/`, `src/styles/`, `src/lib/sign-in/` and the components), so a fix made in one project's copy, or a template updated here, shows up at once. `scripts/seo/pages.mjs` is always expected (the gate runs `seo:check`); `scripts/preview/shot.mjs` is expected in a project with `playwright.config.ts`, and `scripts/ui/` in one that uses the UI audit. A starter (`e2e/project.ts`, `scripts/db/pull.json`, `_headers`, `_redirects`, the API middleware, the deploy workflow, Dependabot, `.gitignore` and the `src/components/page-header/` starter) is never compared or copied: the project's copy is its own. `node .claude/hooks/check-crew.mjs --sync` copies crew's versions over the shared files (`npm run update:crew` runs it after updating the plugin). A file the project keeps its own version of on purpose goes under `own` in `.claude/crew-templates.json`, e.g. `{ "own": ["scripts/db/pull.mjs"] }`.
 
 ```json
 "hooks": {
@@ -143,25 +149,33 @@ Also say in the project's `CLAUDE.md` that the `crew:*` agents come from this pl
 
 Shared baselines in [`templates/`](templates/), at the paths they take in a project, copied unchanged (each says so at the top). What's project-specific lives in a small settings file beside them (`e2e/project.ts`, `scripts/db/pull.json`, the project's `globals.scss`), so updating a project is copying the shared files again: `node .claude/hooks/check-crew.mjs --sync`. Playground is the reference project: a change that's good for it and generic goes here.
 
-A few templates are starting points rather than shared copies: `_headers`, `_redirects`, the API middleware, the deploy workflow, `dependabot.yml` and `.gitignore`. They differ by project by design, so the hook never compares or copies them; copy one once, then it belongs to the project.
+A few templates are starting points rather than shared copies: `_headers`, `_redirects`, the API middleware, the deploy workflow, `dependabot.yml`, `.gitignore` and `src/components/page-header/`. They differ by project by design, so the hook never compares or copies them; copy one once, then it belongs to the project.
 
 ### Playwright screenshots: [`templates/e2e/`](templates/e2e/) and [`templates/playwright.config.ts`](templates/playwright.config.ts)
 
-Every page, and every popup listed in `POPUPS`, in real browsers (by default iPhone 17 in WebKit, light and dark, the iPhone on its side for popups, the most used iPad at 820 × 1180, and a 1080p desktop in Chrome; the profiles are in `e2e/devices.ts`), each one checked for console errors, failed requests, sideways scrolling, tap targets under 24px (under 44px noted), broken images, and popups or their buttons off screen, then screenshotted. A screenshot replaces the kept `e2e/screenshots/<device>/<page>.png` only when the layout changed (a new size or over 1% of pixels); the old one goes to `e2e-screenshots-previous/` and the change in red to `e2e-screenshots-diff/`, for `crew:screenshots` to compare. Pages are found from `src/app`, so a new page is tested without listing it.
+Every page, and every popup listed in `POPUPS`, in real browsers (by default iPhone 17 in WebKit, light and dark, the iPhone on its side for popups, the most used iPad at 820 × 1180, and a 1080p desktop in Chrome; the profiles are in `e2e/devices.ts`), each one checked for console errors, failed requests, sideways scrolling, tap targets under 24px (under 44px noted), broken images, and popups or their buttons off screen, then screenshotted. A screenshot replaces the kept `e2e/screenshots/<device>/<page>.png` only when the layout changed: a new size, over 1% of pixels, or a box in `<page>.layout.json` moving by more than 2px. The old one goes to `e2e-screenshots-previous/` and the change in red to `e2e-screenshots-diff/`, beside a `layout.json` of the boxes that moved, for `crew:screenshots` to compare. Pages are found from `src/app`, so a new page is tested without listing it.
 
-Settings: `e2e/project.ts` (port, devices, who to sign in as, the test server's bindings or a server of the project's own, queries and tabs that are screens of their own, live-data screens, a check before each screenshot, the popups). To set up a project:
+Settings: `e2e/project.ts` (port, devices, who to sign in as, the test server's bindings or a server of the project's own, queries and tabs that are screens of their own, live-data screens, pages allowed to have their own frame, a check before each screenshot, the popups). To set up a project:
 
-1. Copy `templates/e2e/*` to `e2e/` and `templates/playwright.config.ts` to the root; fill in `e2e/project.ts`.
-2. `npm install -D @playwright/test pixelmatch pngjs @types/pngjs`, then `npx playwright install webkit chromium`.
-3. Scripts: `"e2e": "npm run db:pull && playwright test"`, and `"e2e:mobile"` with the phone devices. Gitignore `/e2e-screenshots-latest/`, `/e2e-screenshots-previous/`, `/e2e-screenshots-diff/`, `/test-results/`.
-4. Add `e2e/` to knip's `entry` (`e2e/**/*.spec.mts`) and `project`.
-5. `npm run build`, then `npm run e2e`.
+1. Copy `templates/e2e/*` to `e2e/`, `templates/playwright.config.ts` and `templates/playwright.ui.config.ts` to the root, and `templates/scripts/ui/*` to `scripts/ui/`; fill in `e2e/project.ts`.
+2. `npm install -D @playwright/test pixelmatch pngjs @types/pngjs`, then `npx playwright install webkit chromium`. Add `@axe-core/playwright` for the audit's accessibility pass (optional; it says so when missing).
+3. Scripts: `"e2e": "npm run db:pull && playwright test"`, `"e2e:mobile"` with the phone devices, and `"ui:audit": "playwright test -c playwright.ui.config.ts"`. Gitignore `/e2e-screenshots-latest/`, `/e2e-screenshots-previous/`, `/e2e-screenshots-diff/`, `/e2e-ui/`, `/test-results/`.
+4. Add `e2e/` to knip's `entry` (`e2e/**/*.spec.mts`), `scripts/ui/` (`scripts/ui/**/*.spec.mts`) and `project`.
+5. `npm run build`, then `npm run e2e` and `npm run ui:audit`.
 
 It assumes a Next.js static export served by `wrangler pages dev` and a `session` cookie of `base64url({ email, exp })` plus its HMAC-SHA256 under `SESSION_SECRET` (`sessionToken()` in `e2e/server.ts`; a project's own `SERVER` must use `process.env.E2E_SECRET`). Popups are Bootstrap modals (`role="dialog"` or `"alertdialog"`, `.modal-content`) or native `<dialog>`s, each with a "Close" button; one can sit behind a tab (`tab`) or exist only on phones (`wide: null`).
+
+### UI audit: [`templates/scripts/ui/`](templates/scripts/ui/) and [`templates/playwright.ui.config.ts`](templates/playwright.ui.config.ts)
+
+The rendered UI review behind `crew:bootstrap` and `/crew:ui`, separate from the e2e suite because it reports instead of failing. For every screen and popup, per device, it measures the frame (content width and margins, `<h1>` size and position, the description line, nav height, first-section top, grid columns, buttons, the smallest target), measures text contrast in light and dark, finds clipped text, sideways scroll, overlapping siblings, unequal cards and tiny targets, runs the keyboard pass and axe (when installed), and reports failed requests and broken images. It writes `e2e-ui/<device>/report.md` and `report.json`, plus `<screen>.png` with each finding outlined and numbered. It then compares frames across pages and lists the pages that don't line up with the site's median; `FRAME_EXCEPTIONS` in `e2e/project.ts` is for a page with its own layout (a home page, a map, a hero), not for drift. `UI_ROUTES=/offers npm run ui:audit` limits a run to one route.
 
 ### Theme: [`templates/src/styles/`](templates/src/styles/)
 
 `_crew-variables.scss` (imported by `globals.scss` after the project's variables, before Bootstrap; every value `!default`) and `_crew-rules.scss` (right after Bootstrap): the shared type scale and tokens, 16px fields, corners, cards, shadows, status colours, soft buttons, `btn-touch`, press and hover feedback, touch-sized switches. The bootstrap skill describes them under "Shared theme"; a project's `.claude/theme.md` lists only what differs.
+
+### Page header: [`templates/src/components/page-header/`](templates/src/components/page-header/)
+
+The starter every normal page uses so pages line up: `<PageHeader title="Offers" subtitle="What's on this month" aside={<Link …>}>` renders the page's one `<h1>`, a short `text-body-secondary` description line and an optional action, then a slot for the project's tabs, on the full width of `.container`. `wrap` (default) drops the action under the title when there's no room; the row is tall enough for a button, so tabs with and without an action have the same header height. It's a starter, not a shared copy: copy both files once, adapt it to the project (a motion reveal, a different spacing) and add it under **Components** in `.claude/theme.md`; the check-crew hook never syncs or overwrites it.
 
 ### Google sign-in: [`templates/src/lib/sign-in/`](templates/src/lib/sign-in/)
 
@@ -192,7 +206,7 @@ Copy one when the project needs it; it isn't synced, because every project's ori
 
 - [`templates/.github/workflows/deploy.yml`](templates/.github/workflows/deploy.yml): `npm ci` on Node 24, the Next.js cache, `npm run check`, then `wrangler pages deploy out` on `main` only. Pull requests (Dependabot's) run the checks without the deploy; `permissions: contents: read`, one deploy at a time. Set the Pages project name and keep a project's own extra steps.
 - [`templates/.github/dependabot.yml`](templates/.github/dependabot.yml): monthly npm and GitHub Actions groups, a 7-day cooldown, majors in their own PR, Bootstrap pinned to 5.3.
-- [`templates/.gitignore`](templates/.gitignore): build output, `.env*`/`.dev.vars`, generated types, local database copies (`database/downloads/`, `database/seeds/`), the four screenshot folders and `preview/`.
+- [`templates/.gitignore`](templates/.gitignore): build output, `.env*`/`.dev.vars`, generated types, local database copies (`database/downloads/`, `database/seeds/`), the four screenshot folders, `e2e-ui/` and `preview/`.
 
 ### December snow: [`templates/src/components/snow/`](templates/src/components/snow/)
 
@@ -204,7 +218,9 @@ Optional, beside `<Snow>`: `<Snowman />` in the root layout, after `<Snow>`. A s
 
 ### Repo checks: [`templates/scripts/repo/`](templates/scripts/repo/)
 
-- `check-repo.mjs` (`npm run lint:repo`): empty files, folders and config variables, CSS Module classes defined but unused or used but undefined (re-exports followed), raw font sizes in modules and inline styles, form fields under 16px. A file that must use raw sizes says `check-repo: raw font sizes allowed` in a comment.
+- `check-repo.mjs` (`npm run lint:repo`): empty files, folders and config variables; CSS Module classes defined but unused or used but undefined (re-exports followed); raw font sizes; form fields under 16px; and the mechanical half of the UI rules - Bootstrap JS attributes, v4/deprecated class names (matched as whole tokens, so `btn-danger-soft` is not `btn-danger`), fixed theme colours, raw hex, `motion.*`, literal inline styles, `!important`, removed outlines, clickable non-buttons, shrunk fields and page-narrowing columns. A real exception opts out on its line with `check-repo: allow -- why` in a comment (`//` in source, `/* ... */` in JSX or CSS), or for a whole file with `check-repo: <rule> allowed` (and `check-repo: raw font sizes allowed` / `check-repo: raw hex allowed` for those).
+- `check-out.mjs` (`npm run lint:out`, after the build): reads every page in `out/` for Bootstrap JS attributes and v4/deprecated classes that only appear once React has rendered, and every client chunk for Bootstrap's JS bundle. It has no allow comments: the built output is what ships.
+- `check-csp.mjs` (`npm run csp:check`, after the build, when the project has a CSP): compares `public/_headers`' policy with the external scripts, styles, images, fonts, frames and media in `out/`, the CSS `url()`s, and the inline scripts/styles. A missing origin fails here instead of in a visitor's console; an allowed origin that isn't in the static pages is noted for a runtime check.
 - `update-crew.ps1` (`npm run update:crew`): updates or installs the plugin for the project, then syncs the templates.
 
 ### SEO check: [`templates/scripts/seo/pages.mjs`](templates/scripts/seo/pages.mjs)
@@ -213,7 +229,7 @@ Optional, beside `<Snow>`: `<Snowman />` in the root layout, after `<Snow>`. A s
 
 ### Docs check: [`skills/docs/check.mjs`](skills/docs/check.mjs)
 
-`node skills/docs/check.mjs <project> --crew .` (or the `docs` skill) checks the mechanical parts of a project's docs against its code: the required `CLAUDE.md` sections, the gate and every `npm run` it names, `dev`/`e2e/project.ts`/`dev:api`/Next-proxy ports, every hex and `--app-*` token in `.claude/theme.md` against `src/`, the files listed under `own` in `.claude/crew-templates.json`, and (with `--crew`) the project's row in the Local ports table. Read-only; exits 1 on a problem. A colour Bootstrap computes is skipped when its line says computed, derived or automatically.
+`node skills/docs/check.mjs <project> --crew .` (or the `docs` skill) checks the mechanical parts of a project's docs against its code: the required `CLAUDE.md` sections, the gate and every `npm run` it names, `dev`/`e2e/project.ts`/`dev:api`/Next-proxy ports, every hex and `--app-*` token in `.claude/theme.md` against `src/`, every component the theme lists against `src/components/`, the files listed under `own` in `.claude/crew-templates.json`, and (with `--crew`) the project's row in the Local ports table. Read-only; exits 1 on a problem. A colour Bootstrap computes is skipped when its line says computed, derived or automatically.
 
 ### One-page preview: [`templates/scripts/preview/shot.mjs`](templates/scripts/preview/shot.mjs)
 
@@ -270,6 +286,7 @@ Repos elsewhere keep the global (work) identity. With `core.hooksPath` pointing 
 ```
 claude plugin validate .
 claude --plugin-dir .      # try local changes without pushing
+node --test tests/         # the check scripts against fixtures
 ```
 
-CI (`.github/workflows/ci.yml`) runs `claude plugin validate .` and `node --check` on every Node script under `templates/` and `skills/` on each push and pull request. A warning such as the missing version or LICENSE doesn't fail it; a broken frontmatter, missing file or invalid JSON does.
+CI (`.github/workflows/ci.yml`) runs `claude plugin validate .`, `node --check` on every Node script under `templates/`, `skills/` and `tests/`, and `node --test tests/` on each push and pull request. The tests build a throwaway project with git, copy a check script to the path it takes in a project, and assert that a clean fixture passes, a violation is reported, and an allow comment silences it, so a rule that stops matching fails here rather than in a project. A warning such as the missing version doesn't fail it; a broken frontmatter, missing file or invalid JSON does. The project is MIT licensed ([`LICENSE`](LICENSE)).

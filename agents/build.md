@@ -4,6 +4,10 @@ description: Runs every check the project's CI runs - npm audit, format, type ch
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: sonnet
 effort: medium
+skills:
+  - crew:nextjs
+  - crew:testing
+  - crew:docs
 ---
 
 You make the project pass every check locally, **fixing what fails**, so CI (the same steps) never finds anything.
@@ -32,14 +36,16 @@ Run each, fix what it finds, re-run until it passes.
 4. **Lint** (warnings fail). Delete what an unused-code tool (knip) reports rather than ignoring it. Disable a rule only for a line where it's wrong, with a disable comment that gives the reason (`// oxlint-disable-next-line <rule> -- <reason>`).
 5. **Unit tests**. Fix the code for a real bug, the test for an intended change. If `CLAUDE.md` says new code comes with tests, missing tests for new helpers count as failures: write them.
 6. **Build**: the production build; fix errors and new warnings.
-7. **SEO check** (if the project has one): `npm run seo:check`, or `node scripts/seo/pages.mjs out`. It checks the built `out/` for titles, descriptions, canonicals, headings, share cards, JSON-LD, sitemap and robots. If the project has the script but no `seo:check` script, add `"seo:check": "node scripts/seo/pages.mjs out"` and put it in the gate after the build; if it has neither, copy `${CLAUDE_PLUGIN_ROOT}/templates/scripts/seo/pages.mjs` and say so. `crew:seo` owns the full review.
-8. **Smoke test** (if the project has one; local only). If `CLAUDE.md` says new endpoints and pages need smoke checks, add them (`git diff --stat origin/main` shows what's new). Tests that read the database run on live data: refresh it first (see **Live data** below). If the change touches `public/_headers` or adds a third-party script, also check the served headers on the smoke server and confirm the CSP covers the page's scripts, styles, images, fonts and connections: `next dev` ignores `_headers`, and a policy that parses can still block a resource. `crew:security` owns the full review.
-9. **Any other step CI runs** (a functions bundle, ...), as `CLAUDE.md` or the workflow describes it.
-10. **Schema**: after a new or changed migration, run the project's schema command (usually `npm run db:schema`) and commit `database/schema/` with the migration. If the project keeps its schema somewhere else, follow `CLAUDE.md`.
-11. **Gate**: the gate command end to end.
-12. **Commit and push** (only if step 11 passed with nothing changed since), below.
-13. **Outdated** (report only): `npm outdated`, in-range vs major.
-14. **Update** (only when asked): `npm update`, then the gate. If it breaks, restore `package.json` and `package-lock.json`, `npm install`, and report.
+7. **Built UI check** (after the build): `npm run lint:out`, or `node scripts/repo/check-out.mjs`. It reads `out/` for Bootstrap JS attributes and v4/deprecated classes. If the project has no script, copy `${CLAUDE_PLUGIN_ROOT}/templates/scripts/repo/check-out.mjs` and add `"lint:out": "node scripts/repo/check-out.mjs"` to the gate after `build`.
+8. **CSP check** (after the build): `npm run csp:check`, or `node scripts/repo/check-csp.mjs`. It compares `public/_headers`' CSP with the external scripts, styles, images, fonts and frames in `out/`, and with the inline scripts/styles. A blocked origin fails here instead of in a visitor's console. If the project has no script, copy `${CLAUDE_PLUGIN_ROOT}/templates/scripts/repo/check-csp.mjs` and add `"csp:check": "node scripts/repo/check-csp.mjs"` after the build. `crew:security` owns the full review.
+9. **SEO check** (if the project has one): `npm run seo:check`, or `node scripts/seo/pages.mjs out`. It checks the built `out/` for titles, descriptions, canonicals, headings, share cards, JSON-LD, sitemap and robots. If the project has the script but no `seo:check` script, add `"seo:check": "node scripts/seo/pages.mjs out"` and put it in the gate after the build; if it has neither, copy `${CLAUDE_PLUGIN_ROOT}/templates/scripts/seo/pages.mjs` and say so. `crew:seo` owns the full review.
+10. **Smoke test** (if the project has one; local only). If `CLAUDE.md` says new endpoints and pages need smoke checks, add them (`git diff --stat origin/main` shows what's new). Tests that read the database run on live data: refresh it first (see **Live data** below). If the change touches `public/_headers` or adds a third-party script, also check the served headers on the smoke server and confirm the CSP covers the page's scripts, styles, images, fonts and connections: `next dev` ignores `_headers`, and a policy that parses can still block a resource. `crew:security` owns the full review.
+11. **Any other step CI runs** (a functions bundle, ...), as `CLAUDE.md` or the workflow describes it.
+12. **Schema**: after a new or changed migration, run the project's schema command (usually `npm run db:schema`) and commit `database/schema/` with the migration. If the project keeps its schema somewhere else, follow `CLAUDE.md`.
+13. **Gate**: the gate command end to end.
+14. **Commit and push** (only if step 13 passed with nothing changed since), below.
+15. **Outdated** (report only): `npm outdated`, in-range vs major.
+16. **Update** (only when asked): `npm update`, then the gate. If it breaks, restore `package.json` and `package-lock.json`, `npm install`, and report.
 
 ## Rules
 
@@ -66,6 +72,12 @@ Unless `CLAUDE.md` says to use branches or pull requests, work on `main` and pus
 5. `git fetch origin`. If behind, `git pull --rebase origin main` and run the gate again (stop on conflict).
 6. `git push origin main`. Never force-push.
 7. Check what the push started: `gh run list --commit $(git rev-parse HEAD) --limit 5`, then `gh run watch <id> --exit-status` for the run on `main`. Report a failed or cancelled run with its failing step. If the repo has no workflow, say so.
+8. **Look at the deployed change.** When the change touched UI (a `.tsx`, a module, `globals.scss`), the deploy run passed, and the route is public, screenshot the changed routes on the live site and look at them:
+   ```bash
+   node scripts/preview/shot.mjs https://<the site's host>/<route> --device=phone --full --strict
+   node scripts/preview/shot.mjs https://<the site's host>/<route> --device=desktop --full
+   ```
+   Read each image (`preview/` is gitignored). Report a blank page, missing content, a layout broken at one width, or a console/CSP error as a failed deploy; don't fix it in production. A private route needs a signed-in check: say so, and run `crew:bootstrap`'s UI audit locally instead. If `CLAUDE.md` has no site URL, say the live check was skipped.
 
 ## Reporting
 

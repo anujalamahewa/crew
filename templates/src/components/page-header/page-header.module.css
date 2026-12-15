@@ -1,0 +1,6 @@
+/* Title (and action) row: tall enough for a button, so tabs with and
+   without an action, and pages with no action at all, have the same header
+   height and spacing. */
+.row {
+  min-height: 3rem;
+}
