@@ -1,0 +1,320 @@
+// Tests for crew's own check scripts, against small throwaway fixtures. They
+// run on every push (see .github/workflows/ci.yml) so a rule that stops
+// matching - a regex broken by a refactor, an allow comment that stops
+// working - fails here, not in a project.
+//
+//   node --test tests/
+//
+// Each fixture is a temp folder with the script at the path it takes in a
+// project (scripts/repo/...), so the script's `import.meta.dirname/../..` root
+// is the fixture, not crew.
+
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+
+const templates = join(import.meta.dirname, "..", "templates");
+
+/** A temp project with git initialized and this script copied in. */
+function fixture(t, script, group = "repo") {
+  const dir = mkdtempSync(join(tmpdir(), "crew-check-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  execFileSync("git", ["config", "core.autocrlf", "false"], { cwd: dir });
+  const target = join(dir, "scripts", "repo", script);
+  mkdirSync(dirname(target), { recursive: true });
+  cpSync(join(templates, "scripts", group, script), target);
+  return dir;
+}
+
+function write(dir, file, content) {
+  const path = join(dir, file);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, content);
+}
+
+/** Runs a copied script and returns its exit code and output. */
+function run(dir, script, args = []) {
+  try {
+    const output = execFileSync(
+      "node",
+      [join("scripts", "repo", script), ...args],
+      { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+    return { status: 0, output };
+  } catch (error) {
+    return {
+      status: error.status ?? 1,
+      output: `${error.stdout ?? ""}${error.stderr ?? ""}`,
+    };
+  }
+}
+
+const PAGE = `export default function Page() {
+  return (
+    <main className="container">
+      <h1>Home</h1>
+      <button className="btn btn-primary" type="button">Go</button>
+    </main>
+  );
+}
+`;
+
+test("check-repo passes a clean project", (t) => {
+  const dir = fixture(t, "check-repo.mjs");
+  write(dir, "src/app/page.tsx", PAGE);
+  write(dir, "src/app/globals.scss", "// theme\n");
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+
+  const result = run(dir, "check-repo.mjs");
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /Repo check passed/);
+});
+
+test("check-repo catches the mechanical UI rules", (t) => {
+  const dir = fixture(t, "check-repo.mjs");
+  write(
+    dir,
+    "src/app/page.tsx",
+    `${PAGE}
+export function Bad() {
+  return (
+    <div className="text-muted bg-white" data-bs-toggle="modal" onClick={() => {}} style={{ marginTop: 12 }}>
+      <motion.div />
+    </div>
+  );
+}
+`,
+  );
+  write(
+    dir,
+    "src/app/page.module.css",
+    ".bad { color: #ff0000 !important; outline: none; }\n",
+  );
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+
+  const result = run(dir, "check-repo.mjs");
+  assert.equal(result.status, 1);
+  for (const expected of [
+    "data-bs-toggle",
+    "text-muted is a v4/deprecated class",
+    "bg-white breaks in one mode",
+    "#ff0000 is a raw colour",
+    "motion.div throws under strict LazyMotion",
+    "a literal inline style",
+    "a clickable non-button",
+    "!important",
+    "removes the focus ring",
+  ])
+    assert.ok(result.output.includes(expected), `missing: ${expected}`);
+});
+
+test("check-repo honours an allow comment", (t) => {
+  const dir = fixture(t, "check-repo.mjs");
+  write(
+    dir,
+    "src/app/page.tsx",
+    `export default function Page() {
+  return (
+    // check-repo: theme-colour allowed -- the logo needs white in both modes
+    <main className="container"><img className="bg-white" src="/logo.svg" alt="Logo" /></main>
+  );
+}
+`,
+  );
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+
+  const result = run(dir, "check-repo.mjs");
+  assert.equal(result.status, 0, result.output);
+});
+
+test("check-repo doesn't flag btn-danger-soft as btn-danger", (t) => {
+  const dir = fixture(t, "check-repo.mjs");
+  write(
+    dir,
+    "src/app/page.tsx",
+    `export default function Page() {
+  return <main className="container"><button className="btn btn-danger-soft">Delete</button></main>;
+}
+`,
+  );
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+
+  const result = run(dir, "check-repo.mjs");
+  assert.equal(result.status, 0, result.output);
+});
+
+test("check-out passes clean built HTML", (t) => {
+  const dir = fixture(t, "check-out.mjs");
+  write(
+    dir,
+    "out/index.html",
+    '<html lang="en"><body><h1>Hi</h1><button class="btn btn-primary">Go</button></body></html>',
+  );
+  write(dir, "out/_next/static/chunks/app.js", "console.log(1);\n");
+
+  const result = run(dir, "check-out.mjs");
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /Built UI check passed/);
+});
+
+test("check-out catches v4 classes, Bootstrap JS and small fields", (t) => {
+  const dir = fixture(t, "check-out.mjs");
+  write(
+    dir,
+    "out/index.html",
+    '<html lang="en"><body class="bg-white"><a data-bs-toggle="modal" class="text-muted">x</a><input class="form-control form-control-sm"></body></html>',
+  );
+  write(dir, "out/_next/static/chunks/app.js", 'x("bootstrap.bundle");\n');
+
+  const result = run(dir, "check-out.mjs");
+  assert.equal(result.status, 1);
+  for (const expected of [
+    "data-bs-toggle",
+    "text-muted is a v4/deprecated class",
+    "form-control-sm",
+    "Bootstrap's JS shipped in a client chunk",
+  ])
+    assert.ok(result.output.includes(expected), `missing: ${expected}`);
+});
+
+test("check-out needs a build", (t) => {
+  const dir = fixture(t, "check-out.mjs");
+  const result = run(dir, "check-out.mjs");
+  assert.equal(result.status, 1);
+  assert.match(result.output, /No out\/ folder/);
+});
+
+test("check-csp passes a covered policy and catches a missing origin", (t) => {
+  const dir = fixture(t, "check-csp.mjs");
+  const headers = `/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.example.com
+`;
+  write(dir, "public/_headers", headers);
+  write(
+    dir,
+    "out/index.html",
+    '<html lang="en"><head><script>self.__next_f=[]</script></head><body><img src="https://images.example.com/a.png" alt="A"></body></html>',
+  );
+
+  const covered = run(dir, "check-csp.mjs");
+  assert.equal(covered.status, 0, covered.output);
+  assert.match(covered.output, /CSP check passed/);
+
+  write(
+    dir,
+    "out/index.html",
+    '<html lang="en"><head><script>self.__next_f=[]</script></head><body><img src="https://cdn.example.net/a.png" alt="A"></body></html>',
+  );
+  const blocked = run(dir, "check-csp.mjs");
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.output, /img-src/);
+  assert.match(blocked.output, /https:\/\/cdn\.example\.net/);
+});
+
+test("check-csp notes when there is no policy to compare", (t) => {
+  const dir = fixture(t, "check-csp.mjs");
+  write(dir, "out/index.html", "<html lang=\"en\"><body></body></html>");
+  const result = run(dir, "check-csp.mjs");
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /No public\/_headers/);
+});
+
+const SEO_PAGE = `<!doctype html>
+<html lang="en-GB">
+  <head>
+    <title>Offers for the season</title>
+    <meta name="description" content="A clear description of the page that a search engine can show under the title in its results, long enough to be useful.">
+    <link rel="canonical" href="https://example.com/offers">
+    <meta property="og:title" content="Offers for the season">
+    <meta property="og:url" content="https://example.com/offers">
+    <meta property="og:image" content="https://example.com/offers.png">
+    <meta property="og:image:alt" content="The offers page">
+    <meta name="twitter:card" content="summary_large_image">
+  </head>
+  <body><h1>Offers</h1></body>
+</html>
+`;
+
+test("check-crew syncs shared files, keeps starters, and reports drift", (t) => {
+  const project = mkdtempSync(join(tmpdir(), "crew-project-"));
+  const config = mkdtempSync(join(tmpdir(), "crew-config-"));
+  const plugin = mkdtempSync(join(tmpdir(), "crew-plugin-"));
+  t.after(() => {
+    for (const dir of [project, config, plugin])
+      rmSync(dir, { recursive: true, force: true });
+  });
+
+  const template = (...parts) => {
+    const target = join(plugin, "templates", ...parts);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(join(templates, ...parts), target);
+  };
+  mkdirSync(join(plugin, "templates"), { recursive: true });
+  template("scripts", "repo", "check-repo.mjs");
+  template("scripts", "preview", "shot.mjs");
+  template("src", "components", "page-header", "page-header.tsx");
+
+  write(project, "playwright.config.ts", "// mine\n");
+  write(project, "scripts/repo/check-repo.mjs", "// old\n");
+  write(project, "src/components/page-header/page-header.tsx", "// mine\n");
+  write(
+    config,
+    "plugins/installed_plugins.json",
+    JSON.stringify({
+      plugins: { "crew@crew-marketplace": [{ installPath: plugin, scope: "user" }] },
+    }),
+  );
+
+  const hook = join(templates, ".claude", "hooks", "check-crew.mjs");
+  const runHook = (args = []) =>
+    execFileSync("node", [hook, ...args], {
+      cwd: project,
+      encoding: "utf8",
+      env: { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDE_PROJECT_DIR: project },
+    });
+
+  runHook(["--sync"]);
+  assert.match(
+    readFileSync(join(project, "scripts/repo/check-repo.mjs"), "utf8"),
+    /Repo hygiene checks/,
+  );
+  assert.equal(existsSync(join(project, "scripts/preview/shot.mjs")), true);
+  assert.equal(
+    readFileSync(join(project, "src/components/page-header/page-header.tsx"), "utf8"),
+    "// mine\n",
+  );
+
+  write(project, "scripts/repo/check-repo.mjs", "// edited\n");
+  assert.match(runHook(), /scripts\/repo\/check-repo\.mjs \(differs\)/);
+});
+
+test("pages.mjs passes a page that is in the sitemap, and flags a missing description", (t) => {
+  const dir = fixture(t, "pages.mjs", "seo");
+  write(dir, "out/offers.html", SEO_PAGE);
+  write(
+    dir,
+    "out/sitemap.xml",
+    '<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>https://example.com/offers</loc></url></urlset>',
+  );
+  write(dir, "out/robots.txt", "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n");
+
+  const clean = run(dir, "pages.mjs", ["out"]);
+  assert.equal(clean.status, 0, clean.output);
+
+  write(dir, "out/offers.html", SEO_PAGE.replace(/<meta name="description"[^>]*>/, ""));
+  const missing = run(dir, "pages.mjs", ["out"]);
+  assert.equal(missing.status, 1);
+  assert.match(missing.output, /no meta description/);
+});
