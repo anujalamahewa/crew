@@ -46,8 +46,8 @@ const { BEFORE_SCREENSHOT, POPUPS, SIGN_IN_AS } = project;
 const FRAME_EXCEPTIONS: string[] =
   (project as { FRAME_EXCEPTIONS?: string[] }).FRAME_EXCEPTIONS ?? [];
 const EXPECTED_FAILURES: Record<string, string> =
-  (project as { EXPECTED_FAILURES?: Record<string, string> }).EXPECTED_FAILURES ??
-  {};
+  (project as { EXPECTED_FAILURES?: Record<string, string> })
+    .EXPECTED_FAILURES ?? {};
 
 /** UI_ROUTES=/offers,/admin audits only those routes (and their children). */
 const ONLY = (process.env.UI_ROUTES ?? "")
@@ -84,7 +84,11 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
   const errors = watchErrors(page);
   let axeInstalled: boolean | undefined;
 
-  const collect = async (screen: string, route: string, within?: Parameters<typeof auditPage>[1]["within"]) => {
+  const collect = async (
+    screen: string,
+    route: string,
+    within?: Parameters<typeof auditPage>[1]["within"],
+  ) => {
     const audit = await auditPage(page, { screen, route, device, within });
     const axe = await axeAudit(page, screen, within);
     if (axeInstalled === undefined) axeInstalled = axe.installed;
@@ -261,7 +265,10 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
     join(out, "report.json"),
     `${JSON.stringify({ device, audits, deviations, notes }, null, 2)}\n`,
   );
-  writeFileSync(join(out, "report.md"), formatReport(device, audits, deviations, notes));
+  writeFileSync(
+    join(out, "report.md"),
+    formatReport(device, audits, deviations, notes),
+  );
 
   const count = audits.reduce((sum, audit) => sum + audit.issues.length, 0);
   console.log(

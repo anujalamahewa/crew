@@ -34,7 +34,9 @@ const headers = readFileSync(headersFile, "utf8");
 const policies = headers
   .split(/\r?\n/)
   .filter((line) => /content-security-policy\s*:/i.test(line))
-  .map((line) => line.replace(/^.*?content-security-policy\s*:\s*/i, "").trim());
+  .map((line) =>
+    line.replace(/^.*?content-security-policy\s*:\s*/i, "").trim(),
+  );
 if (!policies.length) {
   console.log(
     "public/_headers has no Content-Security-Policy. See crew:security's checklist; nothing to compare.",
@@ -97,7 +99,10 @@ const walk = (dir) => {
 
 /** An absolute http(s) URL, or null for a relative/data one. */
 const external = (value) => {
-  const raw = value.trim().split(/\s+/)[0]?.replace(/^['"]|['"]$/g, "");
+  const raw = value
+    .trim()
+    .split(/\s+/)[0]
+    ?.replace(/^['"]|['"]$/g, "");
   if (!raw) return null;
   try {
     const url = new URL(raw.startsWith("//") ? `https:${raw}` : raw);
@@ -112,8 +117,7 @@ const external = (value) => {
 const missing = new Map();
 const add = (where, directive, value, why) => {
   const key = `${directive}|${value}`;
-  if (!missing.has(key))
-    missing.set(key, { where, directive, value, why });
+  if (!missing.has(key)) missing.set(key, { where, directive, value, why });
 };
 
 const files = walk(out);
@@ -166,9 +170,15 @@ for (const page of pages) {
       if (!found) continue;
       if (/stylesheet/.test(rel) && !allows(sourcesFor("style-src"), found.url))
         add(name, "style-src", found.origin, "<link rel=stylesheet>");
-      else if (/icon|apple-touch-icon/.test(rel) && !allows(sourcesFor("img-src"), found.url))
+      else if (
+        /icon|apple-touch-icon/.test(rel) &&
+        !allows(sourcesFor("img-src"), found.url)
+      )
         add(name, "img-src", found.origin, "<link rel=icon>");
-      else if (/preconnect|dns-prefetch/.test(rel) && !allows(sourcesFor("connect-src"), found.url))
+      else if (
+        /preconnect|dns-prefetch/.test(rel) &&
+        !allows(sourcesFor("connect-src"), found.url)
+      )
         add(name, "connect-src", found.origin, "<link rel=preconnect>");
     }
 
@@ -201,19 +211,27 @@ for (const page of pages) {
     }
   }
 
-  for (const style of html.matchAll(/\bstyle\s*=\s*"[^"]*url\(\s*['"]?(https?:\/\/[^)'"\s]+)/gi)) {
+  for (const style of html.matchAll(
+    /\bstyle\s*=\s*"[^"]*url\(\s*['"]?(https?:\/\/[^)'"\s]+)/gi,
+  )) {
     const found = external(style[1] ?? "");
     if (found && !allows(sourcesFor("img-src"), found.url))
       add(name, "img-src", found.origin, "a style attribute's url()");
   }
   if (/<style\b/i.test(html)) {
     const sources = sourcesFor("style-src");
-    if (!sources.includes("'unsafe-inline'") && !sources.some((s) => s.startsWith("'sha")))
+    if (
+      !sources.includes("'unsafe-inline'") &&
+      !sources.some((s) => s.startsWith("'sha"))
+    )
       add(name, "style-src", "inline <style>", "a <style> block");
   }
   if (/\son[a-z]+\s*=\s*["']/i.test(html)) {
     const sources = sourcesFor("script-src");
-    if (!sources.includes("'unsafe-inline'") && !sources.some((s) => s.startsWith("'sha")))
+    if (
+      !sources.includes("'unsafe-inline'") &&
+      !sources.some((s) => s.startsWith("'sha"))
+    )
       add(name, "script-src", "inline event handler", "an on*= attribute");
   }
 }

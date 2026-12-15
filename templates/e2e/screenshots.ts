@@ -107,7 +107,8 @@ export async function keepScreenshot(
     : { changed: false, differences: [] as string[] };
   const changed = image.changed || boxes.changed;
   if (changed) {
-    for (const path of [previous, diff]) mkdirSync(dirname(path), { recursive: true });
+    for (const path of [previous, diff])
+      mkdirSync(dirname(path), { recursive: true });
     image.writeDiff(diff);
     writeLayout(previousLayout, before ?? layout);
     mkdirSync(dirname(diffLayout), { recursive: true });

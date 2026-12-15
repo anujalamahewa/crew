@@ -115,7 +115,10 @@ for (const page of pages) {
 
 for (const file of scripts) {
   const text = readFileSync(file, "utf8");
-  if (text.includes("bootstrap.bundle") || /data-bs-(?:toggle|dismiss)/.test(text))
+  if (
+    text.includes("bootstrap.bundle") ||
+    /data-bs-(?:toggle|dismiss)/.test(text)
+  )
     problems.push(
       `${relative(out, file).replace(/\\/g, "/")}: Bootstrap's JS shipped in a client chunk; remove it (bootstrap rule 1)`,
     );

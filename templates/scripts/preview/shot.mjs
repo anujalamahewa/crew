@@ -115,7 +115,9 @@ page.on("console", (message) => {
 });
 page.on("pageerror", (error) => problems.push(`page: ${error.message}`));
 page.on("requestfailed", (request) =>
-  problems.push(`request failed: ${request.url()} (${request.failure()?.errorText})`),
+  problems.push(
+    `request failed: ${request.url()} (${request.failure()?.errorText})`,
+  ),
 );
 
 try {

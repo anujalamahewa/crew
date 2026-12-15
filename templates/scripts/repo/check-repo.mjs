@@ -309,7 +309,9 @@ function* classNameBodies(text) {
       }
     }
   }
-  for (const match of text.matchAll(/\bclassList\.(add|remove|toggle)\(([^)]*)\)/g))
+  for (const match of text.matchAll(
+    /\bclassList\.(add|remove|toggle)\(([^)]*)\)/g,
+  ))
     yield { index: match.index ?? 0, body: match[2] ?? "" };
   for (const match of text.matchAll(/\bclass="([^"]*)"/g))
     yield { index: match.index ?? 0, body: match[1] ?? "" };
@@ -379,8 +381,7 @@ const THEME_EXACT = new Set([
   "text-bg-light",
   "text-bg-dark",
 ]);
-const theme = (token) =>
-  THEME_EXACT.has(token) || token.startsWith("text-bg-");
+const theme = (token) => THEME_EXACT.has(token) || token.startsWith("text-bg-");
 
 const reported = new Set();
 const uiReport = (key, file, text, index, message) => {
@@ -469,7 +470,7 @@ for (const file of sources) {
   }
 
   // Motion: strict LazyMotion only knows m.*, not motion.* (rule 11).
-  if (/\.tsx$/.test(file)) {
+  if (file.endsWith(".tsx")) {
     for (const match of text.matchAll(
       /\bmotion\.(?:div|span|button|li|ul|section|aside|header|footer|main|a|p|form|input|img|svg|path)\b/g,
     )) {
@@ -486,7 +487,7 @@ for (const file of sources) {
   }
 
   // A literal inline style: rule 4 allows one only for a computed value.
-  if (/\.tsx$/.test(file)) {
+  if (file.endsWith(".tsx")) {
     for (const match of text.matchAll(/style=\{\{([^{}]*)\}\}/g)) {
       const body = match[1] ?? "";
       const computed =
@@ -525,11 +526,11 @@ for (const file of sources) {
 
 // Raw hex outside the theme (rules 5 and 9): a project colour belongs in
 // globals.scss, a type size in var(--font-size-*). Modules count too: a colour
-// in a module is theme drift as much as one in a TSX file.
-for (const file of files.filter((f) =>
-  /\.(module\.css|tsx?|jsx?)$/.test(f),
-)) {
+// in a module is theme drift as much as one in a TSX file. Only src/ is UI:
+// scripts and tests aren't themed. `&#8239;` is an HTML entity, not a colour.
+for (const file of files.filter((f) => /\.(module\.css|tsx?|jsx?)$/.test(f))) {
   if (
+    !file.startsWith("src/") ||
     file.startsWith("src/styles/") ||
     file === "src/app/globals.scss" ||
     file.startsWith("src/components/snow/") ||
@@ -538,7 +539,7 @@ for (const file of files.filter((f) =>
     continue;
   const text = readFileSync(join(root, file), "utf8");
   if (text.includes("check-repo: raw hex allowed")) continue;
-  for (const match of text.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
+  for (const match of text.matchAll(/(?<!&)#[0-9a-fA-F]{3,8}\b/g)) {
     const line = lineAt(text, match.index ?? 0);
     if (inComment(line) || allowed(text, match.index ?? 0, UI_RULES.hex))
       continue;

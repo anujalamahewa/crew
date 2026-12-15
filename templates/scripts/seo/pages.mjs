@@ -147,7 +147,7 @@ const pages = htmlFiles(outDir)
       images: images(html),
     };
   })
-  .sort((a, b) => a.path.localeCompare(b.path));
+  .toSorted((a, b) => a.path.localeCompare(b.path));
 
 // Sitemap and robots.txt, as built
 function readOut(name) {
@@ -165,6 +165,10 @@ const robotsTxt = readOut("robots.txt");
 const problems = []; // blocking: the page is wrong for search or sharing
 const notes = []; // worth fixing, not blocking
 const add = (list, path, msg) => list.push({ path, msg });
+const show = (label, list) => {
+  console.log(`\n${label}: ${list.length}`);
+  for (const { path, msg } of list) console.log(`  ${path}  ${msg}`);
+};
 
 const seenTitle = new Map();
 const seenDesc = new Map();
@@ -186,7 +190,7 @@ for (const p of pages) {
       `description is ${p.description.length} chars (aim 70-160)`,
     );
   if (!p.canonical) add(problems, p.path, "no canonical");
-  else if (!/^https:\/\//.test(p.canonical))
+  else if (!p.canonical.startsWith("https://"))
     add(
       problems,
       p.path,
@@ -259,10 +263,6 @@ if (asJson) {
     );
   }
   console.log(`\nSitemap: ${sitemap ? `${sitemap.length} URLs` : "missing"}`);
-  const show = (label, list) => {
-    console.log(`\n${label}: ${list.length}`);
-    for (const { path, msg } of list) console.log(`  ${path}  ${msg}`);
-  };
   show("Problems", problems);
   show("Notes", notes);
 }

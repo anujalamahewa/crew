@@ -31,7 +31,7 @@ export type Issue = {
   where: string;
   what: string;
   severity: Severity;
-  selector?: string;
+  selector?: string | undefined;
 };
 
 /** The structural measurements of a page, compared across the site. */
@@ -89,7 +89,7 @@ export async function auditPage(
     screen: string;
     route: string;
     device: string;
-    within?: Locator;
+    within?: Locator | undefined;
   },
 ): Promise<PageAudit> {
   const root: ElementHandle | null = within
@@ -97,19 +97,19 @@ export async function auditPage(
     : null;
   const result = await page.evaluate(
     ({ handle }) => {
-      type Box = { x: number; y: number; w: number; h: number };
       type Raw = {
         category: Issue["category"];
         where: string;
         what: string;
         severity: Issue["severity"];
-        selector?: string;
+        selector?: string | undefined;
       };
       const issues: Raw[] = [];
       const scope = (handle ?? document.body) as Element;
       const isPage = !handle;
       const seen = new Set<string>();
 
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
       const shown = (el: Element) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
@@ -123,6 +123,7 @@ export async function auditPage(
       };
 
       /** A short, stable selector for the report and the annotation. */
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
       const path = (el: Element) => {
         const parts: string[] = [];
         let node: Element | null = el;
@@ -151,6 +152,7 @@ export async function auditPage(
       };
 
       /** Text the element itself shows (not its children's), trimmed. */
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
       const ownText = (el: Element) => {
         let text = "";
         for (const node of el.childNodes)
@@ -177,7 +179,10 @@ export async function auditPage(
         });
       };
 
-      const parse = (value: string): [number, number, number, number] | null => {
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
+      const parse = (
+        value: string,
+      ): [number, number, number, number] | null => {
         const match = value.match(
           /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/i,
         );
@@ -190,6 +195,7 @@ export async function auditPage(
         ];
       };
 
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
       const over = (
         top: [number, number, number, number],
         bottom: [number, number, number, number],
@@ -219,14 +225,14 @@ export async function auditPage(
         return out;
       };
 
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
       const luminance = ([r, g, b]: [number, number, number, number]) => {
+        // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
         const channel = (v: number) => {
           const s = v / 255;
           return s <= 0.039_28 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
         };
-        return (
-          0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-        );
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
       };
 
       const ratio = (
@@ -243,8 +249,7 @@ export async function auditPage(
         (el) => ownText(el).length > 0 && shown(el),
       );
       for (const el of textElements) {
-        if (issues.filter((i) => i.category === "contrast").length >= 30)
-          break;
+        if (issues.filter((i) => i.category === "contrast").length >= 30) break;
         if (
           el.closest(
             'input, select, textarea, option, script, style, noscript, svg, [aria-hidden="true"]',
@@ -319,12 +324,14 @@ export async function auditPage(
               continue;
             const ra = a.getBoundingClientRect();
             const rb = b.getBoundingClientRect();
-            const width = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+            const width =
+              Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
             const height =
               Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
             if (width <= 2 || height <= 2) continue;
             const share =
-              (width * height) / Math.min(ra.width * ra.height, rb.width * rb.height);
+              (width * height) /
+              Math.min(ra.width * ra.height, rb.width * rb.height);
             if (share > 0.2)
               add(
                 "overlap",
@@ -385,8 +392,7 @@ export async function auditPage(
           "blocking",
         );
 
-      if (!isPage)
-        return { issues, frame: null };
+      if (!isPage) return { issues, frame: null };
 
       const main =
         (document.querySelector("main") as HTMLElement | null) ?? document.body;
@@ -400,9 +406,7 @@ export async function auditPage(
       const nav = document.querySelector("nav");
       const first = [...main.children].find(
         (el) =>
-          el !== header &&
-          shown(el) &&
-          el.getBoundingClientRect().height > 1,
+          el !== header && shown(el) && el.getBoundingClientRect().height > 1,
       );
       const mainRect = main.getBoundingClientRect();
       const h1Style = h1 ? getComputedStyle(h1) : null;
@@ -411,7 +415,9 @@ export async function auditPage(
         title: document.title,
         h1Text: h1?.textContent?.replace(/\s+/g, " ").trim().slice(0, 80) ?? "",
         h1FontSize: h1Style ? Number.parseFloat(h1Style.fontSize) : 0,
-        h1FontWeight: h1Style ? Number.parseInt(h1Style.fontWeight, 10) || 400 : 0,
+        h1FontWeight: h1Style
+          ? Number.parseInt(h1Style.fontWeight, 10) || 400
+          : 0,
         h1Top: h1Rect ? Math.round(h1Rect.top + window.scrollY) : 0,
         subtitleFontSize: subtitle
           ? Number.parseFloat(getComputedStyle(subtitle).fontSize)
@@ -443,10 +449,9 @@ export async function auditPage(
     route,
     device,
     frame: result.frame as Frame | null,
-    issues: (result.issues as RawIssue[]).map((issue) => ({
-      ...issue,
-      screen,
-    })),
+    issues: (result.issues as RawIssue[]).map((issue) =>
+      Object.assign(issue, { screen }),
+    ),
   };
 }
 
@@ -476,10 +481,10 @@ async function loadAxe(): Promise<AxeBuilderConstructor | null> {
   try {
     const require = createRequire(import.meta.url);
     const file = require.resolve("@axe-core/playwright");
-    const module = (await import(pathToFileURL(file).href)) as {
+    const loaded = (await import(pathToFileURL(file).href)) as {
       default?: AxeBuilderConstructor;
     } & AxeBuilderConstructor;
-    return module.default ?? module;
+    return loaded.default ?? loaded;
   } catch {
     return null;
   }
@@ -571,12 +576,17 @@ export async function keyboardIssues(
         (style.boxShadow !== "none" && style.boxShadow !== "");
       let part = el.tagName.toLowerCase();
       if (el.id) part += `#${el.id}`;
-      const cls = [...el.classList].filter((c) => !c.startsWith("crew-ui")).slice(0, 2);
+      const cls = [...el.classList]
+        .filter((c) => !c.startsWith("crew-ui"))
+        .slice(0, 2);
       if (cls.length) part += `.${cls.join(".")}`;
       const parent = el.parentElement;
       if (parent) {
-        const siblings = [...parent.children].filter((c) => c.tagName === el.tagName);
-        if (siblings.length > 1) part += `:nth-of-type(${siblings.indexOf(el) + 1})`;
+        const siblings = [...parent.children].filter(
+          (c) => c.tagName === el.tagName,
+        );
+        if (siblings.length > 1)
+          part += `:nth-of-type(${siblings.indexOf(el) + 1})`;
       }
       return {
         lost: false,
@@ -631,13 +641,13 @@ export async function annotate(
   { fixed = false } = {},
 ): Promise<number> {
   return page.evaluate(
-    ({ items, fixed }) => {
+    ({ items, pinned }) => {
       const painted = new Set<string>();
       let count = 0;
       for (const [index, item] of items.entries()) {
         if (!item.selector || painted.has(item.selector)) continue;
         painted.add(item.selector);
-        let elements: Element[] = [];
+        let elements: Element[];
         try {
           elements = [...document.querySelectorAll(item.selector)];
         } catch {
@@ -654,9 +664,9 @@ export async function annotate(
           badge.dataset.crewUi = "1";
           badge.textContent = String(index + 1);
           Object.assign(badge.style, {
-            position: fixed ? "fixed" : "absolute",
-            left: `${fixed ? rect.left : rect.left + window.scrollX}px`,
-            top: `${fixed ? rect.top : rect.top + window.scrollY}px`,
+            position: pinned ? "fixed" : "absolute",
+            left: `${pinned ? rect.left : rect.left + window.scrollX}px`,
+            top: `${pinned ? rect.top : rect.top + window.scrollY}px`,
             zIndex: "2147483647",
             padding: "1px 5px",
             borderRadius: "999px",
@@ -665,13 +675,13 @@ export async function annotate(
             font: "600 11px/1.6 system-ui, sans-serif",
             pointerEvents: "none",
           });
-          document.body.append(badge);
+          document.body.appendChild(badge);
           count++;
         }
       }
       return count;
     },
-    { items: issues, fixed },
+    { items: issues, pinned: fixed },
   );
 }
 
@@ -702,8 +712,7 @@ const median = (values: number[]) => {
 
 const mode = (values: number[]) => {
   const counts = new Map<number, number>();
-  for (const value of values)
-    counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
   let best = 0;
   let bestCount = -1;
   for (const [value, count] of counts)
@@ -716,8 +725,7 @@ const mode = (values: number[]) => {
 
 const matches = (route: string, exception: string) =>
   route === exception ||
-  (exception !== "/" &&
-    route.startsWith(`${exception.replace(/\/$/, "")}/`));
+  (exception !== "/" && route.startsWith(`${exception.replace(/\/$/, "")}/`));
 
 /**
  * Compares each page's frame with the site's median and reports the pages
@@ -772,7 +780,9 @@ export function compareFrames(
     }
 
   // A grid that uses fewer columns than the site's list pages.
-  const gridPages = frames.filter((audit) => (audit.frame?.gridCards ?? 0) >= 2);
+  const gridPages = frames.filter(
+    (audit) => (audit.frame?.gridCards ?? 0) >= 2,
+  );
   const columns = mode(gridPages.map((audit) => audit.frame?.gridColumns ?? 0));
   if (columns > 1)
     for (const audit of gridPages) {
@@ -845,7 +855,9 @@ export function formatReport(
     "- Keyboard order, a screen reader, forced colours and a real iPhone: read the code and say so; don't claim they were tested.",
     "- At 200% zoom (or 320px wide) the audit's 390px phone view is close, not the same.",
     "",
-    "Screenshots: `e2e-ui/" + device + "/` (the findings are outlined and numbered).",
+    "Screenshots: `e2e-ui/" +
+      device +
+      "/` (the findings are outlined and numbered).",
     "",
   );
   return lines.join("\n");

@@ -30,7 +30,14 @@ export const TOLERANCE = 2;
  * page (the frame); the second moves with data, so it's left out of a data
  * screen's comparison.
  */
-const STABLE = ["main", "main > header", "main h1", "nav", "footer", "main > *"];
+const STABLE = [
+  "main",
+  "main > header",
+  "main h1",
+  "nav",
+  "footer",
+  "main > *",
+];
 const LIST = [
   ".card",
   ".btn",
@@ -49,8 +56,11 @@ const LIMIT = 12;
 export async function layoutOf(page: Page, data = false): Promise<Layout> {
   const boxes = await page.evaluate(
     ({ stable, list, limit }) => {
-      const out: Record<string, { x: number; y: number; w: number; h: number }[]> =
-        {};
+      const out: Record<
+        string,
+        { x: number; y: number; w: number; h: number }[]
+      > = {};
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
       const shown = (el: Element) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
@@ -62,6 +72,7 @@ export async function layoutOf(page: Page, data = false): Promise<Layout> {
           s.opacity !== "0"
         );
       };
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
       const box = (el: Element) => {
         const r = el.getBoundingClientRect();
         return {
@@ -86,7 +97,6 @@ export async function layoutOf(page: Page, data = false): Promise<Layout> {
 
 /** One box change, as a sentence the screenshots agent can report. */
 const describe = (selector: string, index: number, a: Box, b: Box) => {
-  const moved = a.x !== b.x || a.y !== b.y;
   const resized = a.w !== b.w || a.h !== b.h;
   const parts = [
     `${selector}[${index}] ${resized ? "resized" : "moved"}`,

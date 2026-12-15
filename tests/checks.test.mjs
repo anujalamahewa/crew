@@ -318,3 +318,14 @@ test("pages.mjs passes a page that is in the sitemap, and flags a missing descri
   assert.equal(missing.status, 1);
   assert.match(missing.output, /no meta description/);
 });
+
+test("check-repo reads raw hex only in src/, and not in HTML entities", (t) => {
+  const dir = fixture(t, "check-repo.mjs");
+  write(dir, "src/app/page.tsx", PAGE.replace("Home", "Home&#8239;page"));
+  write(dir, "src/app/globals.scss", "// theme\n");
+  write(dir, "scripts/ui/draw.ts", 'export const outline = "#e11d48";\n');
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+
+  const result = run(dir, "check-repo.mjs");
+  assert.equal(result.status, 0, result.output);
+});

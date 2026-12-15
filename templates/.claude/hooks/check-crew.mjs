@@ -159,8 +159,7 @@ function drift(projectDir, templatesDir) {
       const used =
         ALWAYS.has(f) ||
         (f.startsWith("scripts/preview/") && has("playwright.config.ts")) ||
-        ((f.startsWith("scripts/ui/") ||
-          f === "playwright.ui.config.ts") &&
+        ((f.startsWith("scripts/ui/") || f === "playwright.ui.config.ts") &&
           has("playwright.config.ts")) ||
         (group && templates.some((t) => groupOf(t) === group && has(t)));
       if (used) missing.push(f);
