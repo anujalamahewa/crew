@@ -414,6 +414,33 @@ test("pages.mjs passes a page that is in the sitemap, and flags a missing descri
   assert.match(missing.output, /no meta description/);
 });
 
+test("pages.mjs fails a page whose real address _headers hides from search", (t) => {
+  const dir = fixture(t, "pages.mjs", "seo");
+  /** Runs the check with the site at `origin` and these _headers. */
+  const check = (origin, headers) => {
+    write(dir, "out/offers.html", SEO_PAGE.replaceAll("https://example.com", origin));
+    write(dir, "out/sitemap.xml", `<urlset><url><loc>${origin}/offers</loc></url></urlset>`);
+    write(dir, "out/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
+    write(dir, "out/_headers", headers);
+    return run(dir, "pages.mjs", ["out"]);
+  };
+  const starter = readFileSync(join(templates, "public/_headers"), "utf8");
+  const preview = "https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n";
+  const everywhere = "/*\n  X-Robots-Tag: noindex\n";
+
+  // crew's starter hides pages.dev: wrong only when that's the real address.
+  const hidden = check("https://my-site.pages.dev", starter);
+  assert.equal(hidden.status, 1);
+  assert.match(hidden.output, /hidden from search engines: "https:\/\/:project\.pages\.dev\/\*"/);
+  assert.equal(check("https://example.com", starter).status, 0);
+
+  assert.equal(check("https://my-site.pages.dev", preview).status, 0);
+  assert.equal(check("https://example.com", everywhere).status, 1);
+  assert.equal(check("https://example.com", "/admin/*\n  X-Robots-Tag: noindex\n").status, 0);
+  assert.equal(check("https://example.com", `${everywhere}/offers\n  ! X-Robots-Tag\n`).status, 0);
+  assert.equal(check("https://example.com", "# X-Robots-Tag: noindex\n/*\n  X-Robots-Tag: all\n").status, 0);
+});
+
 test("check-repo reads raw hex only in src/, and not in HTML entities", (t) => {
   const dir = fixture(t, "check-repo.mjs");
   write(dir, "src/app/page.tsx", PAGE.replace("Home", "Home&#8239;page"));

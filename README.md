@@ -225,7 +225,7 @@ Optional, beside `<Snow>`: `<Snowman />` in the root layout, after `<Snow>`. A s
 
 ### SEO check: [`templates/scripts/seo/pages.mjs`](templates/scripts/seo/pages.mjs)
 
-`npm run seo:check`, after the build: `"seo:check": "node scripts/seo/pages.mjs out"`. It reads every page in `out/` the way a crawler does (no JavaScript), prints its title, description, canonical, robots, h1, share card, JSON-LD and images, then checks the sitemap and robots.txt against them. It exits 1 on a blocking problem. Add it to the gate after the build and before smoke, so CI catches it too. `--json` prints the raw data.
+`npm run seo:check`, after the build: `"seo:check": "node scripts/seo/pages.mjs out"`. It reads every page in `out/` the way a crawler does (no JavaScript), prints its title, description, canonical, robots, h1, share card, JSON-LD and images, then checks the sitemap and robots.txt against them, and that `_headers` doesn't send `noindex` on a page's canonical address. It exits 1 on a blocking problem. Add it to the gate after the build and before smoke, so CI catches it too. `--json` prints the raw data.
 
 ### Docs check: [`skills/docs/check.mjs`](skills/docs/check.mjs)
 

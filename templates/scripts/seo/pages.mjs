@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // crew SEO check: reads a static export (out/) the way a crawler sees it and
 // reports each page's title, description, canonical, robots, h1s, Open Graph,
-// JSON-LD and images, then checks the sitemap and robots.txt against them.
+// JSON-LD and images, then checks the sitemap and robots.txt against them, and
+// that _headers doesn't send noindex on a page's real (canonical) address.
 //
 //   node pages.mjs [out-dir] [--json]
 //
@@ -162,6 +163,75 @@ const sitemap = sitemapXml
   : undefined;
 const robotsTxt = readOut("robots.txt");
 
+/**
+ * The X-Robots-Tag rules in _headers (Next.js copies public/ into out/), in
+ * order: which URLs each matches, and whether it hides them, or lifts an
+ * earlier rule ("! X-Robots-Tag").
+ */
+function robotsRules(headers) {
+  const rules = [];
+  let pattern = "";
+  for (const raw of headers.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (/^(\/|https?:\/\/)/i.test(line)) {
+      pattern = line;
+      continue;
+    }
+    const lifts = /^!\s*x-robots-tag\s*$/i.test(line);
+    const value = line.match(/^x-robots-tag\s*:\s*(.*)$/i)?.[1];
+    if (!pattern || (!lifts && value === undefined)) continue;
+    rules.push({
+      pattern,
+      lifts,
+      hides: /\b(noindex|none)\b/i.test(value ?? ""),
+    });
+  }
+  return rules;
+}
+
+/** Whether a _headers pattern (* and :placeholder) matches this URL. */
+function headerMatches(pattern, url) {
+  const absolute = /^https?:\/\//i.test(pattern);
+  const [, host = "", path = "/"] = absolute
+    ? (pattern.match(/^https?:\/\/([^/]*)(\/.*)?$/i) ?? [])
+    : [undefined, "", pattern];
+  // A placeholder stops at a dot in the host and at a slash in the path.
+  const toRegExp = (part, stop) =>
+    new RegExp(
+      `^${part
+        .split(/(\*|:[a-z]\w*)/i)
+        .map((piece) =>
+          piece === "*"
+            ? ".*"
+            : /^:[a-z]/i.test(piece)
+              ? `[^${stop}]+`
+              : piece.replace(/[.+?^${}()|[\]\\]/g, "\\$&"),
+        )
+        .join("")}$`,
+      "i",
+    );
+  return (
+    (!absolute || toRegExp(host, ".").test(url.host)) &&
+    toRegExp(path, "/").test(url.pathname)
+  );
+}
+
+const headerRules = robotsRules(readOut("_headers") ?? "");
+
+/** The _headers rule that hides this URL from search engines, if any. */
+function hiddenBy(address) {
+  if (!URL.canParse(address)) return undefined;
+  const url = new URL(address);
+  let hidden;
+  for (const rule of headerRules) {
+    if (!headerMatches(rule.pattern, url)) continue;
+    if (rule.lifts) hidden = undefined;
+    else if (rule.hides) hidden = rule.pattern;
+  }
+  return hidden;
+}
+
 const problems = []; // blocking: the page is wrong for search or sharing
 const notes = []; // worth fixing, not blocking
 const add = (list, path, msg) => list.push({ path, msg });
@@ -195,6 +265,13 @@ for (const p of pages) {
       problems,
       p.path,
       `canonical isn't an absolute https URL: ${p.canonical}`,
+    );
+  const hidden = p.canonical && hiddenBy(p.canonical);
+  if (hidden)
+    add(
+      problems,
+      p.path,
+      `hidden from search engines: "${hidden}" in public/_headers sends noindex on ${p.canonical}`,
     );
   if (p.h1s.length !== 1)
     add(problems, p.path, `${p.h1s.length} <h1> (needs exactly one)`);

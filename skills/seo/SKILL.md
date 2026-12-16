@@ -11,7 +11,7 @@ Shared rules for small Next.js sites built with `output: 'export'` and served by
 
 ## Check the build
 
-`npm run seo:check` (or `node scripts/seo/pages.mjs out`, after the project's build) lists every page's title, description, canonical, robots, h1, share image, JSON-LD types and images. It then checks them against the sitemap and robots.txt. It exits 1 on a blocking problem. Add `--json` for the raw data. The script is copied from crew's templates (`scripts/seo/pages.mjs`); when the project doesn't have it, run `${CLAUDE_PLUGIN_ROOT}/templates/scripts/seo/pages.mjs out`. Add `"seo:check": "node scripts/seo/pages.mjs out"` to `package.json` and to the gate after the build and before smoke, so CI runs it too. The project's smoke test already checks one `<h1>` and parsable JSON-LD per page. This checks the rest.
+`npm run seo:check` (or `node scripts/seo/pages.mjs out`, after the project's build) lists every page's title, description, canonical, robots, h1, share image, JSON-LD types and images. It then checks them against the sitemap and robots.txt, and fails when `public/_headers` sends `noindex` on a page's canonical address. It exits 1 on a blocking problem. Add `--json` for the raw data. The script is copied from crew's templates (`scripts/seo/pages.mjs`); when the project doesn't have it, run `${CLAUDE_PLUGIN_ROOT}/templates/scripts/seo/pages.mjs out`. Add `"seo:check": "node scripts/seo/pages.mjs out"` to `package.json` and to the gate after the build and before smoke, so CI runs it too. The project's smoke test already checks one `<h1>` and parsable JSON-LD per page. This checks the rest.
 
 ## Start a new site
 
