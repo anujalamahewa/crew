@@ -8,9 +8,8 @@
 //    src/lib/server/http.ts, src/lib/use-json.ts, src/components/snow/,
 //    src/components/snowman/, src/components/sign-in-card/, this hook):
 //    any that differ from the installed plugin's copy, or are missing from a
-//    group the project uses (or are always needed, e.g. scripts/seo/pages.mjs),
-//    are listed for the user and Claude. A file the project keeps its own
-//    version of on purpose is listed under "own" in
+//    group the project uses, are listed for the user and Claude. A file the
+//    project keeps its own version of on purpose is listed under "own" in
 //    .claude/crew-templates.json (e.g. { "own": ["scripts/db/pull.mjs"] }).
 // Run with --sync (npm run update:crew does) to copy crew's versions over
 // those files; it prints what it copied. The sync always runs the installed
@@ -55,13 +54,6 @@ const STARTER_DIRS = ["src/components/page-header/"];
 /** Templates that are starting points, filled in per project: never compared. */
 const isStarter = (file) =>
   STARTERS.has(file) || STARTER_DIRS.some((dir) => file.startsWith(dir));
-
-/**
- * Templates every project should have, even without another file in their
- * group: the gate runs `seo:check`. The screenshots agent's preview copy is
- * expected in a project with Playwright (see `drift`).
- */
-const ALWAYS = new Set(["scripts/seo/pages.mjs"]);
 
 /**
  * Templates that go together: a project that has any file of a group should
@@ -160,7 +152,6 @@ function drift(projectDir, templatesDir) {
     } else {
       const group = groupOf(f);
       const used =
-        ALWAYS.has(f) ||
         (f.startsWith("scripts/preview/") && has("playwright.config.ts")) ||
         ((f.startsWith("scripts/ui/") || f === "playwright.ui.config.ts") &&
           has("playwright.config.ts")) ||

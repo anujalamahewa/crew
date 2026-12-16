@@ -33,8 +33,8 @@
 
 # Keep the pages.dev copies out of search results; only the custom domain (or
 # the production alias while there is no custom domain) should be indexed.
-# Remove the production rule if the pages.dev URL is the real site: seo:check
-# fails while it hides the pages' canonical address.
+# Remove the production rule if the pages.dev URL is the real site, or search
+# engines drop it (seo:check catches this, in a project that runs it).
 https://:project.pages.dev/*
   X-Robots-Tag: noindex
 

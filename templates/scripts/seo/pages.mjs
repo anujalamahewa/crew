@@ -2,11 +2,13 @@
 // crew SEO check: reads a static export (out/) the way a crawler sees it and
 // reports each page's title, description, canonical, robots, h1s, Open Graph,
 // JSON-LD and images, then checks the sitemap and robots.txt against them, and
-// that _headers doesn't send noindex on a page's real (canonical) address.
+// that neither robots.txt nor _headers hides a page's real (canonical)
+// address, and that each share image exists.
 //
 //   node pages.mjs [out-dir] [--json]
 //
-// Run it as `npm run seo:check` after the build (it needs out/). No
+// Optional: for a site that depends on being found in search. Run it as
+// `npm run seo:check` after the build (it needs out/). No
 // dependencies. It reads HTML that Next.js generated, so simple patterns are
 // enough; it isn't a general HTML parser. Exit code 1 when a page has a
 // blocking problem (listed under "Problems").
@@ -69,6 +71,20 @@ function meta(html, key) {
   return undefined;
 }
 
+/** Whether a robots value hides a page (max-image-preview:none doesn't). */
+const hidesPage = (value) =>
+  /\b(noindex|none)\b/i.test(
+    value.replace(/max-image-preview\s*:\s*\w+/gi, ""),
+  );
+
+/** Every robots rule on the page: search engines obey the strictest one. */
+function robotsMeta(html) {
+  return (html.match(/<meta\b[^>]*>/gi) ?? [])
+    .filter((tag) => /^(robots|googlebot)$/i.test(attr(tag, "name") ?? ""))
+    .map((tag) => attr(tag, "content") ?? "")
+    .join(", ");
+}
+
 function link(html, rel) {
   for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
     if (attr(tag, "rel") === rel) return attr(tag, "href");
@@ -126,7 +142,7 @@ const pages = htmlFiles(outDir)
     const html = readFileSync(file, "utf8");
     const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const h1s = (html.match(/<h1\b[\s\S]*?<\/h1>/gi) ?? []).map(text);
-    const robots = meta(html, "robots") ?? "";
+    const robots = robotsMeta(html);
     return {
       path: pathOf(file),
       lang: attr(html.match(/<html\b[^>]*>/i)?.[0] ?? "", "lang"),
@@ -134,7 +150,7 @@ const pages = htmlFiles(outDir)
       description: meta(html, "description"),
       canonical: link(html, "canonical"),
       robots,
-      noindex: /noindex/i.test(robots),
+      noindex: hidesPage(robots),
       h1s,
       og: {
         title: meta(html, "og:title"),
@@ -184,7 +200,7 @@ function robotsRules(headers) {
     rules.push({
       pattern,
       lifts,
-      hides: /\b(noindex|none)\b/i.test(value ?? ""),
+      hides: hidesPage(value ?? ""),
     });
   }
   return rules;
@@ -219,6 +235,53 @@ function headerMatches(pattern, url) {
     (!absolute || toRegExp(host, ".").test(url.host)) &&
     toRegExp(path, "/").test(url.pathname)
   );
+}
+
+/**
+ * The robots.txt rule that stops Google (its own group, else everyone's)
+ * reading this path, if any. The longest match wins, and Allow wins a tie.
+ */
+function blockedBy(robotsFile, path) {
+  const groups = new Map();
+  let agents = [];
+  let inRules = false;
+  for (const raw of robotsFile.split(/\r?\n/)) {
+    const [, key = "", value = ""] =
+      raw.replace(/#.*/, "").match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/) ?? [];
+    const field = key.toLowerCase();
+    if (field === "user-agent") {
+      if (inRules) agents = [];
+      inRules = false;
+      agents.push(value.toLowerCase());
+      if (!groups.has(value.toLowerCase())) groups.set(value.toLowerCase(), []);
+    } else if (field === "allow" || field === "disallow") {
+      inRules = true;
+      if (value)
+        for (const agent of agents)
+          groups.get(agent).push({ allow: field === "allow", value });
+    }
+  }
+  let best;
+  for (const rule of groups.get("googlebot") ?? groups.get("*") ?? []) {
+    const pattern = rule.value
+      .replace(/[.+?^{}()|[\]\\]/g, "\\$&")
+      .replaceAll("*", ".*")
+      .replace(/\$(?!$)/g, "\\$");
+    if (!new RegExp(`^${pattern}`).test(path)) continue;
+    const longer = rule.value.length - (best?.value.length ?? -1);
+    if (longer > 0 || (longer === 0 && rule.allow)) best = rule;
+  }
+  return best && !best.allow ? best.value : undefined;
+}
+
+/** Whether a share image on the site's own address is missing from out/. */
+function imageMissing(image, canonical) {
+  if (!URL.canParse(image) || !URL.canParse(canonical)) return false;
+  const url = new URL(image);
+  // Another site's image, or one an API route serves, isn't in out/.
+  if (url.origin !== new URL(canonical).origin) return false;
+  if (url.pathname.startsWith("/api/")) return false;
+  return !existsSync(join(outDir, decodeURIComponent(url.pathname)));
 }
 
 const headerRules = robotsRules(readOut("_headers") ?? "");
@@ -277,12 +340,24 @@ for (const p of pages) {
       p.path,
       `hidden from search engines: "${hidden}" in public/_headers sends noindex on ${p.canonical}`,
     );
+  const blocked =
+    robotsTxt && URL.canParse(p.canonical ?? "")
+      ? blockedBy(robotsTxt, new URL(p.canonical).pathname)
+      : undefined;
+  if (blocked)
+    add(
+      problems,
+      p.path,
+      `hidden from search engines: robots.txt has "Disallow: ${blocked}"`,
+    );
   if (p.h1s.length !== 1)
     add(problems, p.path, `${p.h1s.length} <h1> (needs exactly one)`);
   if (!p.og.title || !p.og.image || !p.og.url)
     add(problems, p.path, "Open Graph incomplete (og:title, og:image, og:url)");
   else if (p.canonical && p.og.url !== p.canonical)
     add(problems, p.path, `og:url ${p.og.url} differs from canonical`);
+  if (p.og.image && p.canonical && imageMissing(p.og.image, p.canonical))
+    add(problems, p.path, `og:image isn't in the build: ${p.og.image}`);
   if (p.og.image && !p.og.imageAlt) add(notes, p.path, "og:image has no alt");
   if (!p.twitterCard) add(notes, p.path, "no twitter:card");
   if (p.jsonLd.count === 0) add(notes, p.path, "no JSON-LD");
@@ -314,12 +389,8 @@ else {
       add(problems, "/sitemap.xml", `${url} is no page's canonical`);
 }
 if (!robotsTxt) add(problems, "/robots.txt", "missing");
-else {
-  if (!/^sitemap:/im.test(robotsTxt))
-    add(notes, "/robots.txt", "doesn't point at the sitemap");
-  if (/user-agent:\s*\*\s*[\r\n]+disallow:\s*\/\s*$/im.test(robotsTxt))
-    add(problems, "/robots.txt", "blocks every crawler from the whole site");
-}
+else if (!/^sitemap:/im.test(robotsTxt))
+  add(notes, "/robots.txt", "doesn't point at the sitemap");
 
 if (asJson) {
   console.log(

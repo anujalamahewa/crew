@@ -393,11 +393,22 @@ test("an older check-crew copy syncs with the plugin's version, keeping new star
     "# mine\n",
   );
   assert.equal(readFileSync(join(project, hook), "utf8"), latest);
+
+  // The SEO check is optional: never added, but a project's copy is updated.
+  const seo = join(project, "scripts/seo/pages.mjs");
+  assert.equal(existsSync(seo), false);
+  write(project, "scripts/seo/pages.mjs", "// old\n");
+  execFileSync("node", [hook, "--sync"], {
+    cwd: project,
+    env: { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDE_PROJECT_DIR: project },
+  });
+  assert.match(readFileSync(seo, "utf8"), /crew SEO check/);
 });
 
 test("pages.mjs passes a page that is in the sitemap, and flags a missing description", (t) => {
   const dir = fixture(t, "pages.mjs", "seo");
   write(dir, "out/offers.html", SEO_PAGE);
+  write(dir, "out/offers.png", "png");
   write(
     dir,
     "out/sitemap.xml",
@@ -424,6 +435,7 @@ test("pages.mjs fails a page whose real address _headers hides from search", (t)
     write(dir, "out/_headers", headers);
     return run(dir, "pages.mjs", ["out"]);
   };
+  write(dir, "out/offers.png", "png");
   const starter = readFileSync(join(templates, "public/_headers"), "utf8");
   const preview = "https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n";
   const everywhere = "/*\n  X-Robots-Tag: noindex\n";
@@ -439,6 +451,45 @@ test("pages.mjs fails a page whose real address _headers hides from search", (t)
   assert.equal(check("https://example.com", "/admin/*\n  X-Robots-Tag: noindex\n").status, 0);
   assert.equal(check("https://example.com", `${everywhere}/offers\n  ! X-Robots-Tag\n`).status, 0);
   assert.equal(check("https://example.com", "# X-Robots-Tag: noindex\n/*\n  X-Robots-Tag: all\n").status, 0);
+});
+
+test("pages.mjs finds pages hidden by a meta tag or robots.txt, and a missing share image", (t) => {
+  const dir = fixture(t, "pages.mjs", "seo");
+  const sitemap = "Sitemap: https://example.com/sitemap.xml\n";
+  const check = ({ head = "", robots = "User-agent: *\nAllow: /\n" } = {}) => {
+    write(dir, "out/offers.html", SEO_PAGE.replace("<head>", `<head>${head}`));
+    write(dir, "out/sitemap.xml", "<urlset><url><loc>https://example.com/offers</loc></url></urlset>");
+    write(dir, "out/robots.txt", robots + sitemap);
+    return run(dir, "pages.mjs", ["out"]);
+  };
+
+  assert.match(check().output, /og:image isn't in the build/);
+  write(dir, "out/offers.png", "png");
+  assert.equal(check().status, 0);
+  const preview = '<meta name="robots" content="index, max-image-preview:none">';
+  assert.doesNotMatch(check({ head: preview }).output, /noindex/);
+
+  for (const head of [
+    '<meta name="robots" content="none">',
+    '<meta name="robots" content="index"><meta name="googlebot" content="noindex">',
+  ])
+    assert.match(check({ head }).output, /noindex page is in the sitemap/);
+
+  for (const robots of [
+    "User-agent: *\nDisallow: /\n",
+    "User-agent: *\nAllow: /about\nDisallow: /\n",
+    "User-agent: *\nDisallow: /offers\n",
+    "User-agent: *\nDisallow: /*ers$\n",
+    "User-agent: *\nAllow: /\n\nUser-agent: Googlebot\nDisallow: /\n",
+  ])
+    assert.match(check({ robots }).output, /robots\.txt has "Disallow/, robots);
+  for (const robots of [
+    "User-agent: *\nDisallow:\n",
+    "User-agent: *\nDisallow: /admin\n",
+    "User-agent: *\nDisallow: /\nAllow: /offers\n",
+    "User-agent: BadBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n",
+  ])
+    assert.equal(check({ robots }).status, 0, robots);
 });
 
 test("check-repo reads raw hex only in src/, and not in HTML entities", (t) => {
