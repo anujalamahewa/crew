@@ -38,7 +38,7 @@ Shared rules for small Next.js sites built with `output: 'export'` and deployed 
 ## Headers, redirects and caching
 
 - `public/_headers` and `public/_redirects` are read by Pages at deploy time. `_headers` applies to static assets, not to `next dev` and not to Functions responses. Verify a header change with `wrangler pages dev` or the smoke server, then on the live site with a HEAD request.
-- The `_headers` baseline is HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` and a CSP on `/*`, immutable caching for `/_next/static/*`, and `X-Robots-Tag: noindex` on the `*.pages.dev` copies. Start from `templates/public/_headers`; find the real origins before adding any (the security skill's checklist).
+- The `_headers` baseline is HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` and a CSP on `/*`, immutable caching for `/_next/static/*`, and `X-Robots-Tag: noindex, nofollow, noarchive` on `/*` (every site but anuja-lamahewa-app, which has noindex only on its `*.pages.dev` copies). Start from `templates/public/_headers`; find the real origins before adding any (the security skill's checklist).
 - `_redirects` rules are `/old /new 301` (or 302), with `*` and `:splat` for a moved section. Point an old URL straight at its final home; never build a chain. A redirect that exists only because a page was renamed belongs here, not in a client-side router.
 - Cache immutable, content-hashed files long (`public, max-age=31536000, immutable`). HTML is revalidated so a deploy shows up at once. API JSON is `no-store` unless the data is the same for everyone and safe to serve briefly stale; images from R2 can be immutable when their key changes with the content.
 

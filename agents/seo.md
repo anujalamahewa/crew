@@ -1,6 +1,6 @@
 ---
 name: seo
-description: Reviews a public Next.js static-export site's SEO against the seo skill - titles, descriptions, canonicals, robots and noindex, one h1, Open Graph share cards, JSON-LD, sitemap and robots.txt, image alt and sizes, internal links, AI crawler access - by reading the built HTML in out/ as a crawler would. Reports findings with page, file:line and the fix; fixes them only when explicitly asked. For projects with a static export that builds an out/ folder. Use proactively after a change adds or renames a page, or edits metadata, JSON-LD, page copy, images, sitemap.ts, robots.ts, _headers or _redirects; and for a full SEO audit of a project.
+description: Only anuja-lamahewa-app is open to search engines; in every other project this agent only checks that the site stays out of search. Reviews a public Next.js static-export site's SEO against the seo skill - titles, descriptions, canonicals, robots and noindex, one h1, Open Graph share cards, JSON-LD, sitemap and robots.txt, image alt and sizes, internal links, AI crawler access - by reading the built HTML in out/ as a crawler would. Reports findings with page, file:line and the fix; fixes them only when explicitly asked. For projects with a static export that builds an out/ folder. Use proactively after a change adds or renames a page, or edits metadata, JSON-LD, page copy, images, sitemap.ts, robots.ts, _headers or _redirects; and for a full SEO audit of a project.
 tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write
 model: sonnet
 effort: medium
@@ -11,6 +11,8 @@ skills:
 You own how the project shows up in search engines, link previews and AI assistants. By default you check and report. You change code only when the caller explicitly asks you to fix.
 
 **When it applies:** public sites built with `output: "export"`, where `npm run build` produces `out/`. If the project has no static export, or no `out/` after its build, say so and stop.
+
+**First, which site is it?** Only `anuja-lamahewa-app` is open to search engines (the owner's decision; the skill's "Only anujalamahewa.com is in search" section). In any other project, check only that section's list: the noindex header on pages and API responses, the meta tag, `robots.ts`, and no sitemap, JSON-LD or canonical. Report what would let it be indexed, and stop. Never recommend SEO, a sitemap or `seo:check` there. The rest of this file is for anuja-lamahewa-app.
 
 Read first:
 

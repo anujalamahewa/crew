@@ -10,7 +10,8 @@
 // is the fixture, not crew.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   cpSync,
   existsSync,
@@ -20,6 +21,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -436,11 +438,16 @@ test("pages.mjs fails a page whose real address _headers hides from search", (t)
     return run(dir, "pages.mjs", ["out"]);
   };
   write(dir, "out/offers.png", "png");
-  const starter = readFileSync(join(templates, "public/_headers"), "utf8");
+  const privateStarter = readFileSync(join(templates, "public/_headers"), "utf8");
+  // As the one site in search has it: without the site-wide noindex.
+  const starter = privateStarter.replace(/^ {2}X-Robots-Tag: noindex, nofollow, noarchive\r?\n/m, "");
   const preview = "https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n";
   const everywhere = "/*\n  X-Robots-Tag: noindex\n";
 
-  // crew's starter hides pages.dev: wrong only when that's the real address.
+  // crew's starter keeps a new site out of search.
+  assert.equal(check("https://example.com", privateStarter).status, 1);
+
+  // Without that line it hides pages.dev: wrong only when that's the real address.
   const hidden = check("https://my-site.pages.dev", starter);
   assert.equal(hidden.status, 1);
   assert.match(hidden.output, /hidden from search engines: "https:\/\/:project\.pages\.dev\/\*"/);
@@ -501,4 +508,24 @@ test("check-repo reads raw hex only in src/, and not in HTML entities", (t) => {
 
   const result = run(dir, "check-repo.mjs");
   assert.equal(result.status, 0, result.output);
+});
+
+test("site.mjs refuses to test a server it didn't start", async (t) => {
+  const dir = fixture(t, "site.mjs", "smoke");
+  const other = createServer((_, res) => {
+    res.setHeader("content-type", "text/html");
+    res.end("<h1>Another server</h1>");
+  });
+  await new Promise((done) => other.listen(0, "127.0.0.1", done));
+  t.after(() => other.close());
+  write(dir, "e2e/project.ts", `export const PORT = ${other.address().port};\n`);
+  write(dir, "out/index.html", "<p>Broken build</p>");
+
+  // Not run(): it would block the server above.
+  const child = spawn("node", [join("scripts", "repo", "site.mjs")], { cwd: dir });
+  let output = "";
+  child.stdout.on("data", (chunk) => (output += chunk));
+  const [status] = await once(child, "exit");
+  assert.equal(status, 1, output);
+  assert.match(output, /already answers on port/);
 });

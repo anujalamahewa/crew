@@ -23,7 +23,12 @@
 # if the site has it, add https://static.cloudflareinsights.com to script-src
 # and https://cloudflareinsights.com to connect-src, or analytics stops
 # silently. (Do not add these two if the site doesn't use analytics.)
+#
+# X-Robots-Tag keeps the whole site out of search: people type its URL. Only
+# anuja-lamahewa-app is in search, so only it goes without this line (the seo
+# skill).
 /*
+  X-Robots-Tag: noindex, nofollow, noarchive
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -31,7 +36,8 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
 
-# Keep the pages.dev copies out of search results; only the custom domain (or
+# For anuja-lamahewa-app, the one site in search (others are covered above):
+# keep the pages.dev copies out of search results; only the custom domain (or
 # the production alias while there is no custom domain) should be indexed.
 # Remove the production rule if the pages.dev URL is the real site, or search
 # engines drop it (seo:check catches this, in a project that runs it).

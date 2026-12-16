@@ -12,6 +12,8 @@
 // - A thrown error becomes JSON 500. The Pages 404 page, an empty 405 and any
 //   other non-JSON error become JSON too, never cached, so callers never get
 //   HTML or a bare "error code: 1101".
+// - Every response is noindex: only anuja-lamahewa-app is in search (the seo
+//   skill), and _headers doesn't reach Functions.
 // - Every response is nosniff; JSON and errors are no-store. _headers doesn't
 //   apply to Pages Functions responses, so this is where the API's headers go.
 // - Responses that aren't JSON keep their own cache headers: R2 images want a
@@ -58,6 +60,7 @@ function isPublic(pathname: string, method: string): boolean {
 function withHeaders(res: Response): Response {
   const out = new Response(res.body, res);
   out.headers.set("x-content-type-options", "nosniff");
+  out.headers.set("x-robots-tag", "noindex, nofollow, noarchive");
   if (
     out.status >= 400 ||
     out.headers.get("content-type")?.includes(JSON_TYPE)
@@ -76,20 +79,19 @@ export const onRequest: PagesFunction<Env> = async ({
 
   // Browsers send Origin with every write; non-browser clients send none.
   if (!SAFE.has(request.method) && !sameOrigin(request)) {
-    return json({ error: "Cross-site request refused" }, 403);
-  }
-
-  if (!isPublic(pathname, request.method)) {
-    const admin = await requireAdmin(request, env);
-    if (admin instanceof Response) return withHeaders(admin);
+    return withHeaders(json({ error: "Cross-site request refused" }, 403));
   }
 
   let res: Response;
   try {
+    if (!isPublic(pathname, request.method)) {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return withHeaders(admin);
+    }
     res = await next();
   } catch (err) {
     console.error(`${request.method} ${pathname}`, err);
-    return json({ error: "Internal error" }, 500);
+    return withHeaders(json({ error: "Internal error" }, 500));
   }
 
   // A route's own JSON error keeps its message.
@@ -99,7 +101,8 @@ export const onRequest: PagesFunction<Env> = async ({
   ) {
     return withHeaders(res);
   }
-  if (res.status === 404) return json({ error: "Not found" }, 404);
-  if (res.status === 405) return json({ error: "Method not allowed" }, 405);
-  return json({ error: res.statusText || "Error" }, res.status);
+  const error =
+    { 404: "Not found", 405: "Method not allowed" }[res.status] ??
+    (res.statusText || "Error");
+  return withHeaders(json({ error }, res.status));
 };

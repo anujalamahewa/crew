@@ -49,6 +49,7 @@ Everything that needs a request, a secret or a write is a Pages Function in `fun
 
 - Use the Metadata API in `layout.tsx`/`page.tsx`: `metadataBase`, title template, description, `alternates.canonical` per page, `openGraph` and `twitter`. A child's `openGraph` replaces the parent's whole object, so repeat the fields it needs.
 - Don't set a root-level canonical: every page would claim to be the home page.
+- Only anuja-lamahewa-app is in search; every other site is noindex with no sitemap or JSON-LD (`crew:seo`).
 - `sitemap.ts` and `robots.ts` are route handlers: give them `export const dynamic = "force-static"` and build them from the same data as the pages. `opengraph-image.tsx` (`ImageResponse` from `next/og`) is generated at build time; a static `opengraph-image.png` + `.alt.txt` is simpler when the card never changes.
 - JSON-LD goes through a helper that escapes `<` in `JSON.stringify`; use one `@graph`, stable `@id`s and breadcrumbs. `crew:seo` owns the full review.
 

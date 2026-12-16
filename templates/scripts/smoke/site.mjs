@@ -15,6 +15,7 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { connect } from "node:net";
 import { extname, join } from "node:path";
 
 const root = process.cwd();
@@ -63,7 +64,25 @@ let server;
 /** @type {string[]} */
 let output = [];
 
+/** Whether something accepts connections on the port, HTTP or not. */
+const portTaken = () =>
+  new Promise((done) => {
+    const socket = connect({ port, host: "127.0.0.1" });
+    const end = (/** @type {boolean} */ taken) => {
+      socket.destroy();
+      done(taken);
+    };
+    socket.once("connect", () => end(true));
+    socket.once("error", () => end(false));
+    socket.setTimeout(2000, () => end(false));
+  });
+
 async function startServer() {
+  // Otherwise the checks would run against that server, not this build.
+  if (await portTaken())
+    throw new Error(
+      `Something already answers on port ${port} (npm run dev?): stop it, then run the smoke test again.`,
+    );
   if (!existsSync(join(outDir, "index.html")))
     throw new Error("No out/ folder: run `npm run build` first.");
   const wrangler = join(root, "node_modules", "wrangler", "bin", "wrangler.js");

@@ -61,7 +61,7 @@ Then fill the starters by hand (the hook never copies them):
 - **`public/_headers`** and **`public/_redirects`** only when needed, from `templates/public/`: the CSP is the project's own (find its real origins), redirects are the project's history.
 - **`functions/api/_middleware.ts`** from `templates/functions/api/` for a project with crew's sign-in: list every public path and method; everything else is admin-only.
 - **`.github/workflows/deploy.yml`**, **`.github/dependabot.yml`**, **`.gitignore`** from `templates/`: set the Pages project name, keep a scheduled rebuild or Worker deploy the project had, and keep the ignore lines it needs.
-- **`skills/seo/templates/`**: `site.ts`, `metadata.ts`, `json-ld.tsx`, `sitemap.ts`, `robots.ts`, `opengraph-image.tsx` for a new site.
+- **`skills/seo/templates/`**: `site.ts`, `metadata.ts`, `robots-private.ts` and `opengraph-image.tsx` for a new site. `json-ld.tsx`, `sitemap.ts` and `robots.ts` only for a site the user wants in search.
 
 ## 4. Add the package scripts
 
@@ -93,7 +93,7 @@ Every project needs a **gate**: one command that runs what CI runs, in order, an
 }
 ```
 
-Drop a step the project doesn't have and say so in `CLAUDE.md`; don't add `e2e` or `ui:audit` to the gate (they are manual, slow and show local data). A project with a D1 database puts `npm run db:migrate:local && ` before the smoke script. A project with an API adds a Functions bundle check if it wants one. `lint:out` runs after `build` and reads the built `out/`; `csp:check` compares `public/_headers` with the built pages when the project has a CSP; `smoke` is last. `seo:check` is optional, for a site that depends on being found in search: copy `templates/scripts/seo/pages.mjs` to `scripts/seo/`, add `"seo:check": "node scripts/seo/pages.mjs out"` and run it after `lint:out`. The sync keeps that copy up to date but never adds it.
+Drop a step the project doesn't have and say so in `CLAUDE.md`; don't add `e2e` or `ui:audit` to the gate (they are manual, slow and show local data). A project with a D1 database puts `npm run db:migrate:local && ` before the smoke script. A project with an API adds a Functions bundle check if it wants one. `lint:out` runs after `build` and reads the built `out/`; `csp:check` compares `public/_headers` with the built pages when the project has a CSP; `smoke` is last. A new site is kept out of search (the `seo` skill, "Only anujalamahewa.com is in search"): noindex in `_headers`, the root metadata and the API middleware, `robots-private.ts` as `src/app/robots.ts`, no sitemap or JSON-LD. `seo:check` is only for anuja-lamahewa-app, the one site in search: copy `templates/scripts/seo/pages.mjs` to `scripts/seo/`, add `"seo:check": "node scripts/seo/pages.mjs out"` and run it after `lint:out`. The sync keeps that copy up to date but never adds it.
 
 Dependencies: Next 16, React 19, TypeScript, `bootstrap` `~5.3`, `motion`, `sass`, `wrangler`, `prettier`, `oxlint`, `knip`, `@playwright/test`, `pixelmatch`, `pngjs`, `@types/pngjs`; `vitest` only when there are unit tests. `@axe-core/playwright` is optional, for the UI audit's accessibility pass; install it when the project wants axe findings (`npm install -D @axe-core/playwright`), otherwise the audit says it is missing and runs the rest. Use the versions the other projects use, not a random latest.
 
