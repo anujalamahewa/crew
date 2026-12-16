@@ -33,7 +33,7 @@ if (!existsSync(headersFile)) {
 const headers = readFileSync(headersFile, "utf8");
 const policies = headers
   .split(/\r?\n/)
-  .filter((line) => /content-security-policy\s*:/i.test(line))
+  .filter((line) => /^\s*content-security-policy\s*:/i.test(line))
   .map((line) =>
     line.replace(/^.*?content-security-policy\s*:\s*/i, "").trim(),
   );
@@ -66,25 +66,39 @@ const allows = (sources, value) => {
   } catch {
     return true; // a relative or odd URL: same-origin, filtered above
   }
-  const protocol = `${url.protocol}:`;
-  if (sources.includes("*") || sources.includes(protocol)) return true;
-  if (sources.includes(url.origin)) return true;
-  for (const source of sources) {
-    if (source.startsWith("*.")) {
-      const host = source.slice(2);
-      if (url.hostname === host || url.hostname.endsWith(`.${host}`))
-        return true;
-    } else if (!source.includes(":") && !source.includes("/")) {
-      // A bare host source (example.com, example.com:443).
-      const [host, port] = source.split(":");
-      if (
-        url.hostname === host &&
-        (!port || port === url.port || (port === "443" && url.port === ""))
-      )
-        return true;
-    }
-  }
-  return false;
+  // An http source also allows https.
+  const schemeAllows = (scheme) =>
+    `${scheme.toLowerCase()}:` === url.protocol ||
+    (scheme.toLowerCase() === "http" && url.protocol === "https:");
+  const port = url.port || (url.protocol === "http:" ? "80" : "443");
+  return sources.some((source) => {
+    if (source === "*") return true;
+    // A scheme on its own (https:).
+    if (/^[a-z][a-z\d+.-]*:$/i.test(source))
+      return schemeAllows(source.slice(0, -1));
+    // [scheme://]host[:port][/path]; 'self' and the other keywords don't match.
+    const match = source.match(
+      /^(?:([a-z][a-z\d+.-]*):\/\/)?((?:\*\.)?[a-z\d.-]+)(?::(\d+|\*))?(\/.*)?$/i,
+    );
+    if (!match) return false;
+    const [, scheme, pattern = "", wantedPort, path] = match;
+    const host = pattern.toLowerCase();
+    if (scheme && !schemeAllows(scheme)) return false;
+    // *.example.com is any subdomain, not example.com itself.
+    if (
+      host.startsWith("*.")
+        ? !url.hostname.endsWith(host.slice(1))
+        : url.hostname !== host
+    )
+      return false;
+    if (wantedPort ? wantedPort !== "*" && wantedPort !== port : url.port)
+      return false;
+    // A path ending in / is a folder; any other is that exact file.
+    if (!path) return true;
+    return path.endsWith("/")
+      ? url.pathname.startsWith(path)
+      : url.pathname === path;
+  });
 };
 
 const walk = (dir) => {

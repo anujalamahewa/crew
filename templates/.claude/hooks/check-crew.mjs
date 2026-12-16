@@ -13,9 +13,12 @@
 //    version of on purpose is listed under "own" in
 //    .claude/crew-templates.json (e.g. { "own": ["scripts/db/pull.mjs"] }).
 // Run with --sync (npm run update:crew does) to copy crew's versions over
-// those files; it prints what it copied.
+// those files; it prints what it copied. The sync always runs the installed
+// plugin's version of this script: the project's copy can be older than the
+// templates, and wouldn't know which new ones are starters it must not touch.
 // Shared baseline from crew's templates: don't edit per project.
 
+import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -197,6 +200,23 @@ const templatesDir = install.installPath
   ? join(install.installPath, "templates")
   : "";
 if (!templatesDir || !existsSync(templatesDir)) process.exit(0);
+
+// An older copy of this script has an older STARTERS list, so it would copy a
+// starter added since (a deploy workflow, _headers) over the project's own.
+const latestHook = join(templatesDir, ".claude", "hooks", "check-crew.mjs");
+if (
+  sync &&
+  existsSync(latestHook) &&
+  text(latestHook) !== text(import.meta.filename)
+) {
+  const { status } = spawnSync(process.execPath, [latestHook, "--sync"], {
+    cwd: projectDir,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir },
+    stdio: "inherit",
+  });
+  process.exit(status ?? 1);
+}
+
 const { differ, missing } = drift(projectDir, templatesDir);
 
 if (sync) {

@@ -510,7 +510,7 @@ for (const file of sources) {
 
   // A clickable non-button (rule 7): a div/span/row with onClick.
   for (const match of text.matchAll(
-    /<(?:div|span|td|tr|li|p|section)\b[^>]*\bonClick=/g,
+    /<(?:div|span|td|tr|li|p|section)\b(?:=>|[^>])*?\bonClick=/g,
   )) {
     if (inComment(lineAt(text, match.index ?? 0))) continue;
     if (allowed(text, match.index ?? 0, UI_RULES.clickable)) continue;
@@ -568,7 +568,7 @@ for (const file of files.filter((f) => /\.(module\.css|css|scss)$/.test(f))) {
       "!important; raise specificity or set the Bootstrap variable before the import (rule 8)",
     );
   }
-  for (const match of text.matchAll(/outline\s*:\s*(?:none|0)\b/g)) {
+  for (const match of text.matchAll(/outline\s*:\s*(?:none|0)(?![\w.])/g)) {
     const line = lineAt(text, match.index ?? 0);
     if (inComment(line) || allowed(text, match.index ?? 0, UI_RULES.outline))
       continue;

@@ -155,6 +155,24 @@ test("check-repo doesn't flag btn-danger-soft as btn-danger", (t) => {
   assert.equal(result.status, 0, result.output);
 });
 
+test("check-repo tells a thin outline from none, and sees past an arrow function", (t) => {
+  const dir = fixture(t, "check-repo.mjs");
+  write(dir, "src/app/globals.scss", ".a { outline: 0.125rem solid; }\n");
+  write(dir, "src/app/page.tsx", PAGE);
+  const thin = run(dir, "check-repo.mjs");
+  assert.equal(thin.status, 0, thin.output);
+
+  write(dir, "src/app/globals.scss", ".a { outline: 0; }\n");
+  write(
+    dir,
+    "src/app/page.tsx",
+    "export const A = () => <div onKeyDown={() => {}} onClick={() => {}} />;\n",
+  );
+  const bad = run(dir, "check-repo.mjs");
+  assert.match(bad.output, /removes the focus ring/);
+  assert.match(bad.output, /a clickable non-button/);
+});
+
 test("check-out passes clean built HTML", (t) => {
   const dir = fixture(t, "check-out.mjs");
   write(
@@ -221,6 +239,45 @@ test("check-csp passes a covered policy and catches a missing origin", (t) => {
   assert.equal(blocked.status, 1);
   assert.match(blocked.output, /img-src/);
   assert.match(blocked.output, /https:\/\/cdn\.example\.net/);
+});
+
+test("check-csp reads every form of host source", (t) => {
+  const dir = fixture(t, "check-csp.mjs");
+  write(
+    dir,
+    "out/index.html",
+    '<html lang="en"><body><img src="https://img.example.com/a/b.png" alt="A"></body></html>',
+  );
+  const status = (source) => {
+    write(
+      dir,
+      "public/_headers",
+      `# Content-Security-Policy: img-src *\n/*\n  Content-Security-Policy: default-src 'self'; img-src ${source}\n`,
+    );
+    return run(dir, "check-csp.mjs").status;
+  };
+  for (const source of [
+    "*",
+    "https:",
+    "http:",
+    "https://*.example.com",
+    "*.example.com",
+    "img.example.com",
+    "img.example.com:443",
+    "http://img.example.com",
+    "https://img.example.com/",
+    "https://img.example.com/a/",
+  ])
+    assert.equal(status(source), 0, `should allow: ${source}`);
+  for (const source of [
+    "'self'",
+    "data:",
+    "https://example.com",
+    "https://*.img.example.com",
+    "https://img.example.com:8443",
+    "https://img.example.com/b/",
+  ])
+    assert.equal(status(source), 1, `should block: ${source}`);
 });
 
 test("check-csp notes when there is no policy to compare", (t) => {
@@ -298,6 +355,44 @@ test("check-crew syncs shared files, keeps starters, and reports drift", (t) => 
 
   write(project, "scripts/repo/check-repo.mjs", "// edited\n");
   assert.match(runHook(), /scripts\/repo\/check-repo\.mjs \(differs\)/);
+});
+
+test("an older check-crew copy syncs with the plugin's version, keeping new starters", (t) => {
+  const project = mkdtempSync(join(tmpdir(), "crew-project-"));
+  const config = mkdtempSync(join(tmpdir(), "crew-config-"));
+  t.after(() => {
+    for (const dir of [project, config])
+      rmSync(dir, { recursive: true, force: true });
+  });
+  const hook = ".claude/hooks/check-crew.mjs";
+  const latest = readFileSync(join(templates, hook), "utf8");
+  // A copy from before the deploy workflow was a starter.
+  const older = latest.replace('  ".github/workflows/deploy.yml",\n', "");
+  assert.notEqual(older, latest);
+  write(project, hook, older);
+  write(project, ".github/workflows/deploy.yml", "# mine\n");
+  write(
+    config,
+    "plugins/installed_plugins.json",
+    JSON.stringify({
+      plugins: {
+        "crew@crew-marketplace": [
+          { installPath: join(templates, ".."), scope: "user" },
+        ],
+      },
+    }),
+  );
+
+  execFileSync("node", [hook, "--sync"], {
+    cwd: project,
+    encoding: "utf8",
+    env: { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDE_PROJECT_DIR: project },
+  });
+  assert.equal(
+    readFileSync(join(project, ".github/workflows/deploy.yml"), "utf8"),
+    "# mine\n",
+  );
+  assert.equal(readFileSync(join(project, hook), "utf8"), latest);
 });
 
 test("pages.mjs passes a page that is in the sitemap, and flags a missing description", (t) => {

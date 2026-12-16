@@ -78,7 +78,7 @@ Every project needs a **gate**: one command that runs what CI runs, in order, an
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings && knip && npm run lint:repo",
     "lint:repo": "node scripts/repo/check-repo.mjs",
-    "test": "node scripts/repo/vitest.mjs",
+    "test": "vitest run",
     "smoke": "node scripts/smoke/site.mjs",
     "seo:check": "node scripts/seo/pages.mjs out",
     "lint:out": "node scripts/repo/check-out.mjs",
