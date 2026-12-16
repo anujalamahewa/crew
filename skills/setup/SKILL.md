@@ -42,7 +42,7 @@ The steps that turn a Next.js static-export repository into one crew's agents an
 
 ## 2. Pick the port
 
-Every project gets one port in **8790–8796** from the crew README's "Local ports" table (8790 playground, 8792 Ashani, 8793 Anuja, 8794 Jess, 8795 Manishka, 8796 spare). It is the only local address Google sign-in and the Maps key allow, so open `http://127.0.0.1:<port>`, never `localhost`.
+Every project gets one port in **8790–8796** from the crew README's "Local ports" table (8790 playground, 8792 Ashani, 8793 Anuja, 8794 Jess, 8795 Manishka, 8796 template and spare). It is the only local address Google sign-in and the Maps key allow, so open `http://127.0.0.1:<port>`, never `localhost`.
 
 - `package.json`: `"dev": "next dev -H 127.0.0.1 -p <port>"`.
 - `e2e/project.ts`: `export const PORT = <port>;` (the smoke and e2e servers use it).

@@ -119,7 +119,7 @@ Every project on my machine has its own port in 8790–8796, so they can all run
 | 8793 | anuja-lamahewa-app: `npm run dev`, smoke and e2e server on `out/` | (no API)             |
 | 8794 | where-is-jess: `npm run dev` and e2e server on `out/`             | 8782                 |
 | 8795 | manishka-jayasundera: `npm run dev`, smoke and e2e server on `out/` | (no API)             |
-| 8796 | spare (exploring with an extra `wrangler pages dev`)              |                      |
+| 8796 | template (the starting point for a new site): `npm run dev`, smoke and e2e server on `out/`; also the spare, for exploring with an extra `wrangler pages dev` | (no API)             |
 
 A project sets its port in `package.json` (`"dev": "next dev -H 127.0.0.1 -p <port>"`) and `e2e/project.ts` (`PORT`). `next dev` proxies `/api` to the project's own `wrangler pages dev` (`dev:api` in `package.json`, the proxy in `next.config.ts`); that port is only used inside the machine, so it isn't in Google's lists. A new project takes the spare port, and its URI goes into the Google client first.
 
