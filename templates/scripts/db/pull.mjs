@@ -10,14 +10,16 @@
 // 3. Imports the export, every table created before any rows (an export can
 //    insert into a table before creating one it refers to), applies local
 //    migrations production doesn't have yet, then copies each listed R2
-//    object from production over the local one.
+//    object from production over the local one. A missing object stops the
+//    pull, unless its entry in files says "optional": true (a key only some
+//    rows have, e.g. an older format): then it's skipped.
 // Works while `npm run dev:api` (wrangler pages dev) is running: it sees the
 // fresh data at once. Read-only on production: an export and object
 // downloads change nothing.
 // Shared baseline from crew's templates: settings go in scripts/db/pull.json.
 
 // @ts-check
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   readFileSync,
@@ -34,7 +36,7 @@ const wrangler = join(root, "node_modules", "wrangler", "bin", "wrangler.js");
 const KEEP = 5;
 
 /**
- * @typedef {{ bucket: string, keys: string, contentType?: string }} Files
+ * @typedef {{ bucket: string, keys: string, contentType?: string, optional?: boolean }} Files
  * @typedef {{ database: string, tablePrefix: string | null, files?: Files[] }} Settings
  */
 const settings = /** @type {Settings} */ (
@@ -48,6 +50,30 @@ const run = (/** @type {string[]} */ args) =>
     cwd: root,
     stdio: "inherit",
   });
+
+/**
+ * Downloads an object from production R2 to `to`; false when it's `optional`
+ * and isn't there. Any other failure throws.
+ */
+function download(
+  /** @type {string} */ object,
+  /** @type {string} */ to,
+  /** @type {boolean} */ optional,
+) {
+  const args = ["r2", "object", "get", object, "--remote", `--file=${to}`];
+  if (!optional) {
+    run(args);
+    return true;
+  }
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [wrangler, ...args],
+    { cwd: root, encoding: "utf8" },
+  );
+  if (status === 0) return true;
+  if (/specified key does not exist/i.test(stdout + stderr)) return false;
+  throw new Error(`Couldn't download ${object}:\n${stdout}${stderr}`);
+}
 
 /** Runs a query and returns its rows. */
 function query(/** @type {string} */ sql, /** @type {string} */ where) {
@@ -179,18 +205,14 @@ run(["d1", "migrations", "apply", DB, "--local"]);
 
 const tmp = join(downloads, "object.tmp");
 try {
-  for (const { bucket, keys, contentType } of settings.files ?? []) {
+  for (const { bucket, keys, contentType, optional } of settings.files ?? []) {
     const list = query(keys, "--local").map((row) => String(row.key));
     console.log(`\nCopying ${list.length} object(s) from R2 ${bucket}…`);
     for (const key of list) {
-      run([
-        "r2",
-        "object",
-        "get",
-        `${bucket}/${key}`,
-        "--remote",
-        `--file=${tmp}`,
-      ]);
+      if (!download(`${bucket}/${key}`, tmp, optional ?? false)) {
+        console.log(`   Not in production, skipped: ${key}`);
+        continue;
+      }
       run([
         "r2",
         "object",

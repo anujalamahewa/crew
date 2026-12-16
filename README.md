@@ -244,7 +244,7 @@ Optional, beside `<Snow>`: `<Snowman />` in the root layout, after `<Snow>`. A s
 
 `npm run db:pull` replaces the local D1 database, and the R2 files its pages show, with a fresh copy of production: it exports production (read-only), saves the local tables to `database/downloads/<database>-local-backup.sql` and drops them, imports the export, applies local migrations, then copies the listed R2 objects over the local ones. It works while `wrangler pages dev` is running. Tests and screenshots always run on this, never on seeded samples.
 
-Settings: `scripts/db/pull.json` (the database name, a `tablePrefix` when the database is shared with other projects, and the R2 buckets with a query listing the keys to copy). Add `"db:pull": "node scripts/db/pull.mjs"` and gitignore `/database/downloads/` (personal data).
+Settings: `scripts/db/pull.json` (the database name, a `tablePrefix` when the database is shared with other projects, and the R2 buckets with a query listing the keys to copy; `"optional": true` on a bucket entry skips keys production doesn't have, such as an older format only some rows use). Add `"db:pull": "node scripts/db/pull.mjs"` and gitignore `/database/downloads/` (personal data).
 
 ## Commit identity hooks
 

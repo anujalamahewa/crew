@@ -26,8 +26,9 @@ import { json } from "../../src/lib/server/http";
 /**
  * Every path and method that must work signed out, listed one method at a
  * time. A GET here is public; a POST on the same path still needs an admin.
- * Prefixes are allowed for a route with a parameter (/api/images/*): a path
- * matches its exact entry or a folder under it.
+ * A path matches only its exact entry, so an admin route under a public one
+ * stays protected. For a route with a parameter, end the entry with /*
+ * ("/api/images/*"): that opens everything under it.
  *
  * List sign-in first, or nobody can sign in. Then the public reads the pages
  * actually make. Anything absent is admin-only: a forgotten entry locks the
@@ -39,7 +40,7 @@ const PUBLIC: Record<string, readonly string[]> = {
   "/api/auth/logout": ["POST"],
   "/api/auth/me": ["GET"],
   // "/api/settings": ["GET"],
-  // "/api/images": ["GET"],
+  // "/api/images/*": ["GET"],
 };
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -53,7 +54,9 @@ function isPublic(pathname: string, method: string): boolean {
   return Object.entries(PUBLIC).some(
     ([path, methods]) =>
       methods.includes(wanted) &&
-      (pathname === path || pathname.startsWith(`${path}/`)),
+      (path.endsWith("/*")
+        ? pathname.startsWith(path.slice(0, -1))
+        : pathname === path),
   );
 }
 
@@ -70,11 +73,7 @@ function withHeaders(res: Response): Response {
   return out;
 }
 
-export const onRequest: PagesFunction<Env> = async ({
-  request,
-  env,
-  next,
-}) => {
+export const onRequest: PagesFunction<Env> = async ({ request, env, next }) => {
   const { pathname } = new URL(request.url);
 
   // Browsers send Origin with every write; non-browser clients send none.
