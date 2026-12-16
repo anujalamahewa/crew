@@ -190,27 +190,31 @@ function robotsRules(headers) {
   return rules;
 }
 
+/**
+ * A _headers pattern's host or path as a RegExp: * is anything, a
+ * :placeholder stops at `stop` (a dot in the host, a slash in the path).
+ */
+const toRegExp = (part, stop) =>
+  new RegExp(
+    `^${part
+      .split(/(\*|:[a-z]\w*)/i)
+      .map((piece) =>
+        piece === "*"
+          ? ".*"
+          : /^:[a-z]/i.test(piece)
+            ? `[^${stop}]+`
+            : piece.replace(/[.+?^${}()|[\]\\]/g, "\\$&"),
+      )
+      .join("")}$`,
+    "i",
+  );
+
 /** Whether a _headers pattern (* and :placeholder) matches this URL. */
 function headerMatches(pattern, url) {
   const absolute = /^https?:\/\//i.test(pattern);
   const [, host = "", path = "/"] = absolute
     ? (pattern.match(/^https?:\/\/([^/]*)(\/.*)?$/i) ?? [])
     : [undefined, "", pattern];
-  // A placeholder stops at a dot in the host and at a slash in the path.
-  const toRegExp = (part, stop) =>
-    new RegExp(
-      `^${part
-        .split(/(\*|:[a-z]\w*)/i)
-        .map((piece) =>
-          piece === "*"
-            ? ".*"
-            : /^:[a-z]/i.test(piece)
-              ? `[^${stop}]+`
-              : piece.replace(/[.+?^${}()|[\]\\]/g, "\\$&"),
-        )
-        .join("")}$`,
-      "i",
-    );
   return (
     (!absolute || toRegExp(host, ".").test(url.host)) &&
     toRegExp(path, "/").test(url.pathname)
