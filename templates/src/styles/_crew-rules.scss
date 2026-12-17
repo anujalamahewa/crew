@@ -111,6 +111,12 @@ html {
   }
 }
 
+// The site's name in the header, in the link colour: readable in both modes.
+.navbar-brand {
+  --bs-navbar-brand-color: var(--bs-link-color);
+  --bs-navbar-brand-hover-color: var(--bs-link-hover-color);
+}
+
 body {
   background-color: var(--bs-tertiary-bg);
   // Taps get their own feedback (press animations, :active styles).
