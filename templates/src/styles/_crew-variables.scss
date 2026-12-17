@@ -91,6 +91,12 @@ $container-max-widths: (
   xxl: 1200px,
 ) !default;
 
+// The page's width (_crew-rules.scss): standard (the whole window from lg, up
+// to 1600px from xxl) or narrow (never wider than 1100px from lg). Phones and
+// tablets are the same in both. A project picks narrow by setting
+// `$crew-page-width: narrow;` before importing this file.
+$crew-page-width: standard !default;
+
 // Corners: buttons and inputs 8px, cards 12px, dialogs 16px.
 $border-radius: 0.5rem !default;
 $border-radius-sm: 0.375rem !default;

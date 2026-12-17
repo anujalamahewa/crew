@@ -85,30 +85,48 @@ html {
   );
 }
 
-// Desktop (lg, 992px, and up): pages use the whole window with 3rem
-// margins, not a 960-1200px column centred in empty space. Phones and tablets
-// keep Bootstrap's widths. The header and footer use .container too, so they
-// line up with the page.
+// The page's width, one of two layouts ($crew-page-width in
+// _crew-variables.scss; a project picks one, never its own width). Phones and
+// tablets are the same in both: Bootstrap's widths. The header and footer use
+// .container too, so they line up with the page. --content-width is for what
+// sits beside the page (a back-to-top button); `100%` is the page width
+// wherever it's used, the scrollbar left out. The only place a page's width is
+// set: check-repo.mjs rejects another.
+//
+// standard: from lg (992px) the whole window with 3rem margins, not a
+// 960-1200px column centred in empty space; from xxl (1400px) it grows with
+// the screen up to 1600px, leaving 6rem more on each side.
+// narrow: from lg the same 3rem margins, but never wider than 1100px, centred
+// (single-person, phone-first sites: one column of cards reads better there).
 @include media-breakpoint-up(lg) {
   .container {
     --bs-gutter-x: 6rem;
     max-width: none;
   }
+
+  @if $crew-page-width == narrow {
+    :root {
+      --content-width: min(1100px, 100%);
+    }
+
+    .container {
+      max-width: var(--content-width);
+    }
+  }
 }
 
-// Big desktops (xxl, 1400px, and up; phones, iPads and small laptops are
-// narrower): the page grows with the screen up to 1600px, leaving 6rem more on
-// each side. --content-width is for what sits beside the page (a back-to-top
-// button); `100%` is the page width wherever it's used, the scrollbar left out.
-// The only place a page's width is set: check-repo.mjs rejects another.
-@include media-breakpoint-up(xxl) {
-  :root {
-    --content-width: min(1600px, 100% - 12rem);
-  }
+@if $crew-page-width == standard {
+  @include media-breakpoint-up(xxl) {
+    :root {
+      --content-width: min(1600px, 100% - 12rem);
+    }
 
-  .container {
-    max-width: var(--content-width);
+    .container {
+      max-width: var(--content-width);
+    }
   }
+} @else if $crew-page-width != narrow {
+  @error "$crew-page-width is standard or narrow, not #{$crew-page-width}";
 }
 
 // The site's name in the header, in the link colour: readable in both modes.
