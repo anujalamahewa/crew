@@ -8,7 +8,7 @@ crew is a Claude Code plugin. Install it in a project and Claude gets a small te
 
 - **build** runs every check CI would run, fixes what fails, then commits and pushes.
 - **review** reads a change before it ships, reports what is wrong with a file and line, and never edits or runs the gate.
-- **screenshots** looks at the pages whose layout changed in the last Playwright run and says what changed, ignoring changes that are only data.
+- **screenshots** looks at the pages whose layout changed in the last Playwright run and says what changed, ignoring changes that are only data, then looks at every page as it is now for what looks wrong even when nothing changed.
 - **bootstrap** reviews UI from the rendered page, not the source alone: a Playwright audit of the built `out/` measures the DOM, contrasts colours, checks focus and axe, and compares each page's frame with the site's other pages, with an annotated screenshot per finding.
 - **seo** knows the search, sharing and AI-search rules (metadata, canonicals, share cards, JSON-LD, sitemap, images, AI crawlers) and reviews or fixes pages against them, reading the built site the way a crawler does.
 - **performance** measures the built site (Core Web Vitals, bundle, fonts, images) before and after a change instead of guessing.
@@ -35,7 +35,7 @@ crew fixes that by keeping one copy in one repo:
 | ------------------ | ----- | ----------------------------------------------------------------------------------------------------------------- |
 | `crew:build`       | agent | Runs every check CI runs (audit, format, types, lint, tests, build, built-output, SEO, CSP, smoke), fixes what fails, commits, pushes and looks at the deployed change. |
 | `crew:review`      | agent | Read-only review of a change: logic, data, errors, API/security, UI states, tests and unintended changes.         |
-| `crew:screenshots` | agent | Compares the last Playwright run's changed screenshots and layout boxes and reports layout changes, ignoring data changes. |
+| `crew:screenshots` | agent | Compares the last Playwright run's changed screenshots and layout boxes and reports layout changes, ignoring data changes; then judges every page (phone and desktop) on its own. |
 | `crew:bootstrap`   | agent | Renders the built site (screenshots, DOM metrics, contrast, focus, axe) and compares pages' frames; reports and fixes UI. |
 | `crew:seo`         | agent | Reviews pages against the seo rules by reading the built `out/`; fixes them when asked.                           |
 | `crew:api`         | agent | Builds, reviews and tests the Pages Functions API, its validation and its access map. For projects with `functions/`. |
@@ -154,7 +154,7 @@ A few templates are starting points rather than shared copies: `_headers`, `_red
 
 ### Playwright screenshots: [`templates/e2e/`](templates/e2e/) and [`templates/playwright.config.ts`](templates/playwright.config.ts)
 
-Every page, and every popup listed in `POPUPS`, in real browsers (by default iPhone 17 in WebKit, light and dark, the iPhone on its side for popups, the most used iPad at 820 × 1180, and a 1080p desktop in Chrome; the profiles are in `e2e/devices.ts`), each one checked for console errors, failed requests, sideways scrolling, tap targets under 24px (under 44px noted), broken images, and popups or their buttons off screen, then screenshotted. A screenshot replaces the kept `e2e/screenshots/<device>/<page>.png` only when the layout changed: a new size, over 1% of pixels, or a box in `<page>.layout.json` moving by more than 2px. The old one goes to `e2e-screenshots-previous/` and the change in red to `e2e-screenshots-diff/`, beside a `layout.json` of the boxes that moved, for `crew:screenshots` to compare. Pages are found from `src/app`, so a new page is tested without listing it.
+Every page, and every popup listed in `POPUPS`, in real browsers (by default iPhone 17 in WebKit, light and dark, the iPhone on its side for popups, the most used iPad at 820 × 1180, and a 1080p desktop in Chrome; the profiles are in `e2e/devices.ts`), each one checked for console errors, failed requests, sideways scrolling, tap targets under 24px (under 44px noted), broken images, images not the shape their CSS `aspect-ratio` asks for, a card over 1.5 times another's height in a row of equal columns, and popups or their buttons off screen, then screenshotted. A screenshot replaces the kept `e2e/screenshots/<device>/<page>.png` only when the layout changed: a new size, over 1% of pixels, or a box in `<page>.layout.json` moving by more than 2px. The old one goes to `e2e-screenshots-previous/` and the change in red to `e2e-screenshots-diff/`, beside a `layout.json` of the boxes that moved, for `crew:screenshots` to compare. Pages are found from `src/app`, so a new page is tested without listing it.
 
 Settings: `e2e/project.ts` (port, devices, who to sign in as, the test server's bindings or a server of the project's own, queries and tabs that are screens of their own, live-data screens, pages allowed to have their own frame, a check before each screenshot, the popups). To set up a project:
 

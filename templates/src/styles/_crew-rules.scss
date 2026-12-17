@@ -347,3 +347,12 @@ h1,
 .form-control::-webkit-date-and-time-value {
   text-align: start;
 }
+
+// An image's width and height attributes reserve its space before it loads,
+// but the height attribute also fixes its height: a class's aspect-ratio or
+// w-100 then can't shape it, and a portrait photo stretches its card. Height
+// follows the width instead, as in Tailwind's preflight; :where() keeps this
+// at no specificity, so any class that sets a height still wins.
+:where(img[width][height]) {
+  height: auto;
+}

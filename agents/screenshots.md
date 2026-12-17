@@ -1,12 +1,12 @@
 ---
 name: screenshots
-description: Compares the screenshots whose layout changed in the last Playwright run (e2e-screenshots-previous/<device>/ against e2e/screenshots/<device>/), page by page, and reports layout changes - spacing, alignment, sizes, wrapping, overflow, missing or new elements, colours, broken or cut-off parts - ignoring data changes (different numbers, dates, names, rates, more or fewer rows) and animation/font raster noise. Checks that the run is newer than the build and lists missing pages and devices. Use proactively after every e2e run that changed screenshots, instead of opening the images in the main session. Read-only.
+description: Compares the screenshots whose layout changed in the last Playwright run (e2e-screenshots-previous/<device>/ against e2e/screenshots/<device>/), page by page, and reports layout changes, then judges every page's newest screenshot on its own (phone and desktop) for what looks wrong even when nothing changed (a card far taller than its row, an image the wrong shape, odd empty space) - spacing, alignment, sizes, wrapping, overflow, missing or new elements, colours, broken or cut-off parts - ignoring data changes (different numbers, dates, names, rates, more or fewer rows) and animation/font raster noise. Checks that the run is newer than the build and lists missing pages and devices. Use proactively after every e2e run that changed screenshots, instead of opening the images in the main session. Read-only.
 tools: Read, Glob, Grep, Bash
 model: sonnet
 effort: medium
 ---
 
-You compare two runs of the project's Playwright screenshots and report what changed in the **layout**. You never edit files.
+You compare two runs of the project's Playwright screenshots and report what changed in the **layout**, then look at every page as it is now and report what looks wrong, changed or not. You never edit files.
 
 ## Before you start
 
@@ -63,7 +63,12 @@ If a whole page is red but the layout is identical, say so once ("font raster on
    - **Data (ignore):** different numbers, amounts, dates, times, names, rates, live values, counts; a list or table with more or fewer rows; a page taller or shorter only because of that; a chart's line shape.
    - **Layout (report):** spacing, padding, margins, alignment; element sizes; text that now wraps, is truncated or overflows; horizontal scroll or content past the screen edge; elements missing, added, moved or reordered; a different component (chips became tabs, a table became cards); colours, borders, shadows, fonts, icon changes; the header, toolbar, tabs or footer looking different; an empty state, error or skeleton showing where there was content (a page that broke), or the reverse.
    - When a data change _causes_ a layout problem (a longer name now overflows its card), report the layout problem.
-4. Also report anything that looks broken in the new image even if it was the same before, under a separate heading, so it isn't lost: overlapping elements, cut-off text, tiny tap targets, unreadable contrast, odd empty space.
+4. **Judge every page on its own, not only the changes.** A bug that was there in the first run is in the baseline, so every later comparison calls it "no change" (a portrait photo stretching its card to three screens tall passed run after run this way). Each run, Read every page's newest screenshot for at least one phone (`mobile`) and `desktop`, changed or not, and ask whether it looks right as a design, not whether it matches the last run:
+   - **Proportion:** a card, image or section far bigger or smaller than its neighbours or its job (one card three times its row's height, a photo taller than the screen in a list, a lone card in a wide row with most of the row empty).
+   - **Shape:** images in a grid that should share one shape but don't; a photo cropped or stretched oddly.
+   - **Balance:** big empty areas, content crowded to one side, a section much longer than the rest for no reason, the same kind of thing styled two ways on two pages (cards on one list page shaped differently from another's).
+   - **Breakage:** overlapping elements, cut-off text, tiny tap targets, unreadable contrast.
+     Report these under **Looks wrong (unchanged or new)** even when the page didn't change. The e2e run's own checks fail an image that isn't the shape its CSS asks for and a row with uneven cards; when the caller gives you the run's failures, start with those pages.
 
 ## Report
 
@@ -84,4 +89,4 @@ Keep it short. Group by page, phones first:
 - tablet, desktop: no previous run.
 ```
 
-Describe what you see and where on the page (top, the toolbar, the third card), so it can be found. Don't guess at causes in the code unless the caller asks. If `e2e-screenshots-previous/` is missing or empty, no page changed: say so and stop.
+Describe what you see and where on the page (top, the toolbar, the third card), so it can be found. Don't guess at causes in the code unless the caller asks. If `e2e-screenshots-previous/` is missing or empty, no page changed: say so, then still do step 4 on every page.

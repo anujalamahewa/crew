@@ -1,6 +1,7 @@
 // What every page and popup must pass, beyond its screenshot (which is only
 // reviewed, never fails a test): no errors, no sideways scrolling, buttons
-// big enough to tap, images that load, and a popup that fits on the screen.
+// big enough to tap, images that load and are the shape their CSS asks for,
+// cards in a row of equal heights, and a popup that fits on the screen.
 // Each check returns a list of problems, empty when all is well, so a test
 // shows every problem at once.
 // Shared baseline from crew's templates: don't edit per project.
@@ -107,8 +108,10 @@ export async function imageProblems(
 
 /**
  * Layout problems on the page, or only inside `within` (a popup): the page
- * scrolls sideways, or a tap target is smaller than TAP_MIN. Targets under
- * TAP_AIM go to `small` (noted, not failed).
+ * scrolls sideways, a tap target is smaller than TAP_MIN, an image isn't the
+ * shape its CSS aspect-ratio asks for, or a grid row of equal columns has one
+ * card over 1.5 times another's height. Targets under TAP_AIM go to `small`
+ * (noted, not failed).
  */
 export async function layoutProblems(
   page: Page,
@@ -212,6 +215,57 @@ export async function layoutProblems(
         else if (r.width < aim || r.height < aim)
           small.push(`${size}: ${describe(first)}`);
       }
+
+      // An image whose CSS asks for a shape (aspect-ratio: 16 / 9) but is
+      // drawn another one: its height attribute or a fixed height won (a
+      // portrait photo stretching its card).
+      for (const img of (inside ?? document.body).querySelectorAll("img")) {
+        if (!shown(img)) continue;
+        // "auto 1600 / 1200" is only the attributes' hint, not a CSS shape.
+        const ratio = getComputedStyle(img).aspectRatio;
+        if (ratio.startsWith("auto")) continue;
+        const [w, h] = ratio.split("/").map((x) => Number.parseFloat(x));
+        if (!w) continue;
+        const want = w / (h || 1);
+        const r = img.getBoundingClientRect();
+        const drawn = r.width / r.height;
+        if (Math.abs(drawn / want - 1) > 0.05)
+          problems.push(
+            `image not the shape its CSS asks for (${Math.round(r.width)}×${Math.round(r.height)}, aspect-ratio ${ratio}): ${img.currentSrc || img.src}`,
+          );
+      }
+
+      // A grid of equal columns (the cards on a list page) where one card is
+      // far taller than another in the same row: something in it is the
+      // wrong size. Rows are the columns that start at the same top.
+      for (const grid of (inside ?? document.body).querySelectorAll(".row")) {
+        const cols = [...grid.children].filter(
+          (col) => shown(col) && col.querySelector(".card"),
+        );
+        if (cols.length < 2) continue;
+        const widths = cols.map((col) => col.getBoundingClientRect().width);
+        if (Math.max(...widths) - Math.min(...widths) > 2) continue;
+        const rows = new Map<number, number[]>();
+        for (const col of cols) {
+          const card = col.querySelector(".card");
+          if (!card) continue;
+          const top = Math.round(col.getBoundingClientRect().top);
+          rows.set(top, [
+            ...(rows.get(top) ?? []),
+            card.getBoundingClientRect().height,
+          ]);
+        }
+        for (const heights of rows.values()) {
+          if (heights.length < 2) continue;
+          const tall = Math.max(...heights);
+          const short = Math.min(...heights);
+          if (tall > short * 1.5)
+            problems.push(
+              `uneven cards in a row: ${Math.round(tall)}px beside ${Math.round(short)}px in ${describe(grid)}`,
+            );
+        }
+      }
+
       return { problems, small };
     },
     { inside: scope, tappable: TAPPABLE, min: TAP_MIN, aim: TAP_AIM },
