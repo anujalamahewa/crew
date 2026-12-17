@@ -122,6 +122,27 @@ export function Bad() {
     assert.ok(result.output.includes(expected), `missing: ${expected}`);
 });
 
+test("check-repo keeps the page width in crew's rules", (t) => {
+  const dir = fixture(t, "check-repo.mjs");
+  const own =
+    "@media (min-width: 1400px) {\n  .container {\n    max-width: 1200px;\n  }\n}\n";
+  write(dir, "src/app/page.tsx", PAGE);
+  write(dir, "src/app/globals.scss", own);
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+  // A project without crew's rules has its own theme.
+  assert.equal(run(dir, "check-repo.mjs").status, 0);
+
+  write(dir, "src/styles/_crew-rules.scss", own);
+  const bad = run(dir, "check-repo.mjs");
+  assert.equal(bad.status, 1);
+  assert.match(bad.output, /globals\.scss:2: sets the page's width/);
+  assert.ok(!bad.output.includes("_crew-rules.scss:2"), bad.output);
+
+  write(dir, "src/app/globals.scss", ".container {\n  color: inherit;\n}\n");
+  const fine = run(dir, "check-repo.mjs");
+  assert.equal(fine.status, 0, fine.output);
+});
+
 test("check-repo honours an allow comment", (t) => {
   const dir = fixture(t, "check-repo.mjs");
   write(
@@ -284,7 +305,7 @@ test("check-csp reads every form of host source", (t) => {
 
 test("check-csp notes when there is no policy to compare", (t) => {
   const dir = fixture(t, "check-csp.mjs");
-  write(dir, "out/index.html", "<html lang=\"en\"><body></body></html>");
+  write(dir, "out/index.html", '<html lang="en"><body></body></html>');
   const result = run(dir, "check-csp.mjs");
   assert.equal(result.status, 0, result.output);
   assert.match(result.output, /No public\/_headers/);
@@ -332,7 +353,9 @@ test("check-crew syncs shared files, keeps starters, and reports drift", (t) => 
     config,
     "plugins/installed_plugins.json",
     JSON.stringify({
-      plugins: { "crew@crew-marketplace": [{ installPath: plugin, scope: "user" }] },
+      plugins: {
+        "crew@crew-marketplace": [{ installPath: plugin, scope: "user" }],
+      },
     }),
   );
 
@@ -341,7 +364,11 @@ test("check-crew syncs shared files, keeps starters, and reports drift", (t) => 
     execFileSync("node", [hook, ...args], {
       cwd: project,
       encoding: "utf8",
-      env: { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDE_PROJECT_DIR: project },
+      env: {
+        ...process.env,
+        CLAUDE_CONFIG_DIR: config,
+        CLAUDE_PROJECT_DIR: project,
+      },
     });
 
   runHook(["--sync"]);
@@ -351,7 +378,10 @@ test("check-crew syncs shared files, keeps starters, and reports drift", (t) => 
   );
   assert.equal(existsSync(join(project, "scripts/preview/shot.mjs")), true);
   assert.equal(
-    readFileSync(join(project, "src/components/page-header/page-header.tsx"), "utf8"),
+    readFileSync(
+      join(project, "src/components/page-header/page-header.tsx"),
+      "utf8",
+    ),
     "// mine\n",
   );
 
@@ -388,7 +418,11 @@ test("an older check-crew copy syncs with the plugin's version, keeping new star
   execFileSync("node", [hook, "--sync"], {
     cwd: project,
     encoding: "utf8",
-    env: { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDE_PROJECT_DIR: project },
+    env: {
+      ...process.env,
+      CLAUDE_CONFIG_DIR: config,
+      CLAUDE_PROJECT_DIR: project,
+    },
   });
   assert.equal(
     readFileSync(join(project, ".github/workflows/deploy.yml"), "utf8"),
@@ -402,7 +436,11 @@ test("an older check-crew copy syncs with the plugin's version, keeping new star
   write(project, "scripts/seo/pages.mjs", "// old\n");
   execFileSync("node", [hook, "--sync"], {
     cwd: project,
-    env: { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDE_PROJECT_DIR: project },
+    env: {
+      ...process.env,
+      CLAUDE_CONFIG_DIR: config,
+      CLAUDE_PROJECT_DIR: project,
+    },
   });
   assert.match(readFileSync(seo, "utf8"), /crew SEO check/);
 });
@@ -416,12 +454,20 @@ test("pages.mjs passes a page that is in the sitemap, and flags a missing descri
     "out/sitemap.xml",
     '<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>https://example.com/offers</loc></url></urlset>',
   );
-  write(dir, "out/robots.txt", "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n");
+  write(
+    dir,
+    "out/robots.txt",
+    "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n",
+  );
 
   const clean = run(dir, "pages.mjs", ["out"]);
   assert.equal(clean.status, 0, clean.output);
 
-  write(dir, "out/offers.html", SEO_PAGE.replace(/<meta name="description"[^>]*>/, ""));
+  write(
+    dir,
+    "out/offers.html",
+    SEO_PAGE.replace(/<meta name="description"[^>]*>/, ""),
+  );
   const missing = run(dir, "pages.mjs", ["out"]);
   assert.equal(missing.status, 1);
   assert.match(missing.output, /no meta description/);
@@ -431,17 +477,36 @@ test("pages.mjs fails a page whose real address _headers hides from search", (t)
   const dir = fixture(t, "pages.mjs", "seo");
   /** Runs the check with the site at `origin` and these _headers. */
   const check = (origin, headers) => {
-    write(dir, "out/offers.html", SEO_PAGE.replaceAll("https://example.com", origin));
-    write(dir, "out/sitemap.xml", `<urlset><url><loc>${origin}/offers</loc></url></urlset>`);
-    write(dir, "out/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
+    write(
+      dir,
+      "out/offers.html",
+      SEO_PAGE.replaceAll("https://example.com", origin),
+    );
+    write(
+      dir,
+      "out/sitemap.xml",
+      `<urlset><url><loc>${origin}/offers</loc></url></urlset>`,
+    );
+    write(
+      dir,
+      "out/robots.txt",
+      `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`,
+    );
     write(dir, "out/_headers", headers);
     return run(dir, "pages.mjs", ["out"]);
   };
   write(dir, "out/offers.png", "png");
-  const privateStarter = readFileSync(join(templates, "public/_headers"), "utf8");
+  const privateStarter = readFileSync(
+    join(templates, "public/_headers"),
+    "utf8",
+  );
   // As the one site in search has it: without the site-wide noindex.
-  const starter = privateStarter.replace(/^ {2}X-Robots-Tag: noindex, nofollow, noarchive\r?\n/m, "");
-  const preview = "https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n";
+  const starter = privateStarter.replace(
+    /^ {2}X-Robots-Tag: noindex, nofollow, noarchive\r?\n/m,
+    "",
+  );
+  const preview =
+    "https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n";
   const everywhere = "/*\n  X-Robots-Tag: noindex\n";
 
   // crew's starter keeps a new site out of search.
@@ -450,14 +515,30 @@ test("pages.mjs fails a page whose real address _headers hides from search", (t)
   // Without that line it hides pages.dev: wrong only when that's the real address.
   const hidden = check("https://my-site.pages.dev", starter);
   assert.equal(hidden.status, 1);
-  assert.match(hidden.output, /hidden from search engines: "https:\/\/:project\.pages\.dev\/\*"/);
+  assert.match(
+    hidden.output,
+    /hidden from search engines: "https:\/\/:project\.pages\.dev\/\*"/,
+  );
   assert.equal(check("https://example.com", starter).status, 0);
 
   assert.equal(check("https://my-site.pages.dev", preview).status, 0);
   assert.equal(check("https://example.com", everywhere).status, 1);
-  assert.equal(check("https://example.com", "/admin/*\n  X-Robots-Tag: noindex\n").status, 0);
-  assert.equal(check("https://example.com", `${everywhere}/offers\n  ! X-Robots-Tag\n`).status, 0);
-  assert.equal(check("https://example.com", "# X-Robots-Tag: noindex\n/*\n  X-Robots-Tag: all\n").status, 0);
+  assert.equal(
+    check("https://example.com", "/admin/*\n  X-Robots-Tag: noindex\n").status,
+    0,
+  );
+  assert.equal(
+    check("https://example.com", `${everywhere}/offers\n  ! X-Robots-Tag\n`)
+      .status,
+    0,
+  );
+  assert.equal(
+    check(
+      "https://example.com",
+      "# X-Robots-Tag: noindex\n/*\n  X-Robots-Tag: all\n",
+    ).status,
+    0,
+  );
 });
 
 test("pages.mjs finds pages hidden by a meta tag or robots.txt, and a missing share image", (t) => {
@@ -465,7 +546,11 @@ test("pages.mjs finds pages hidden by a meta tag or robots.txt, and a missing sh
   const sitemap = "Sitemap: https://example.com/sitemap.xml\n";
   const check = ({ head = "", robots = "User-agent: *\nAllow: /\n" } = {}) => {
     write(dir, "out/offers.html", SEO_PAGE.replace("<head>", `<head>${head}`));
-    write(dir, "out/sitemap.xml", "<urlset><url><loc>https://example.com/offers</loc></url></urlset>");
+    write(
+      dir,
+      "out/sitemap.xml",
+      "<urlset><url><loc>https://example.com/offers</loc></url></urlset>",
+    );
     write(dir, "out/robots.txt", robots + sitemap);
     return run(dir, "pages.mjs", ["out"]);
   };
@@ -473,7 +558,8 @@ test("pages.mjs finds pages hidden by a meta tag or robots.txt, and a missing sh
   assert.match(check().output, /og:image isn't in the build/);
   write(dir, "out/offers.png", "png");
   assert.equal(check().status, 0);
-  const preview = '<meta name="robots" content="index, max-image-preview:none">';
+  const preview =
+    '<meta name="robots" content="index, max-image-preview:none">';
   assert.doesNotMatch(check({ head: preview }).output, /noindex/);
 
   for (const head of [
@@ -518,11 +604,17 @@ test("site.mjs refuses to test a server it didn't start", async (t) => {
   });
   await new Promise((done) => other.listen(0, "127.0.0.1", done));
   t.after(() => other.close());
-  write(dir, "e2e/project.ts", `export const PORT = ${other.address().port};\n`);
+  write(
+    dir,
+    "e2e/project.ts",
+    `export const PORT = ${other.address().port};\n`,
+  );
   write(dir, "out/index.html", "<p>Broken build</p>");
 
   // Not run(): it would block the server above.
-  const child = spawn("node", [join("scripts", "repo", "site.mjs")], { cwd: dir });
+  const child = spawn("node", [join("scripts", "repo", "site.mjs")], {
+    cwd: dir,
+  });
   let output = "";
   child.stdout.on("data", (chunk) => (output += chunk));
   const [status] = await once(child, "exit");

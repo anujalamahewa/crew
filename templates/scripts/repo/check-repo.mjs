@@ -7,6 +7,8 @@
 //   defined (TypeScript can't catch those: CSS Modules are typed as any key).
 // - Font sizes: in CSS Modules and inline styles, only the type scale's
 //   tokens (var(--font-size-*), from src/app/globals.scss) or inherit.
+// - Page width: only src/styles/_crew-rules.scss sets .container's width and
+//   side margins, so every site lines up the same way.
 //
 // Exits 1 if anything is found. Files and folders that git ignores are skipped.
 // Shared baseline from crew's templates: don't edit per project.
@@ -579,6 +581,29 @@ for (const file of files.filter((f) => /\.(module\.css|css|scss)$/.test(f))) {
       match.index ?? 0,
       "removes the focus ring; keep it and style it (rule 7)",
     );
+  }
+}
+
+// The page's width and side margins (rule 6): crew's _crew-rules.scss sets them
+// for every project. A project without that file has its own theme.
+if (files.includes("src/styles/_crew-rules.scss")) {
+  for (const file of files.filter((f) => /\.(css|scss)$/.test(f))) {
+    if (file.startsWith("src/styles/_crew-")) continue;
+    const text = readFileSync(join(root, file), "utf8");
+    for (const match of text.matchAll(
+      /\.container\)?\s*\{[^{}]*?(?:max-width|--bs-gutter-x|padding-(?:inline|left|right))[\w-]*\s*:|\$container-max-widths\s*:/g,
+    )) {
+      const index = match.index ?? 0;
+      if (inComment(lineAt(text, index))) continue;
+      if (allowed(text, index, UI_RULES.width)) continue;
+      uiReport(
+        UI_RULES.width,
+        file,
+        text,
+        index,
+        "sets the page's width or side margins; crew's _crew-rules.scss does that for every project (rule 6)",
+      );
+    }
   }
 }
 

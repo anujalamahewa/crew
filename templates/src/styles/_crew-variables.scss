@@ -81,7 +81,8 @@ $box-shadow-lg:
   0 4px 12px rgba(16, 24, 40, 0.06),
   0 20px 44px rgba(16, 24, 40, 0.14) !default;
 
-// Layout: container widths up to 1200px.
+// Layout: container widths on phones and tablets. From lg up _crew-rules.scss
+// sets the page's width instead.
 $container-max-widths: (
   sm: 540px,
   md: 720px,

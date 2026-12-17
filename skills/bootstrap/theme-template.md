@@ -38,7 +38,7 @@ Hover, active and focus colours are derived from these by Bootstrap. Status colo
 
 ## Layout
 
-- `$container-max-widths` <the shared widths: Bootstrap's below lg, the whole window with 3rem margins from lg up (`_crew-rules.scss`), or the project's>.
+- `$container-max-widths` <the shared widths: Bootstrap's below lg, the whole window with 3rem margins from lg, up to 1600px with 6rem more each side from xxl (`_crew-rules.scss`; a project never sets its own)>.
 - <How sub-pages are tabs here: the tabs component, which pages.>
 
 ## Components

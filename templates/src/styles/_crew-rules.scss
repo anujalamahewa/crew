@@ -96,6 +96,21 @@ html {
   }
 }
 
+// Big desktops (xxl, 1400px, and up; phones, iPads and small laptops are
+// narrower): the page grows with the screen up to 1600px, leaving 6rem more on
+// each side. --content-width is for what sits beside the page (a back-to-top
+// button); `100%` is the page width wherever it's used, the scrollbar left out.
+// The only place a page's width is set: check-repo.mjs rejects another.
+@include media-breakpoint-up(xxl) {
+  :root {
+    --content-width: min(1600px, 100% - 12rem);
+  }
+
+  .container {
+    max-width: var(--content-width);
+  }
+}
+
 body {
   background-color: var(--bs-tertiary-bg);
   // Taps get their own feedback (press animations, :active styles).
