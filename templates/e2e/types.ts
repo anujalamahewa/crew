@@ -29,7 +29,7 @@ export type Popup = {
   phone?: { route?: string; press: (string | RegExp)[] } | null;
   /**
    * The same for wider screens (md and up): another way there, or null when
-   * the popup is only on phones (a bottom sheet the wide layout doesn't use).
+   * the popup is only on phones (one the wide layout doesn't use).
    */
   wide?: { route?: string; press: (string | RegExp)[] } | null;
   /** A tab (role="tab") to click on the route before pressing the buttons. */

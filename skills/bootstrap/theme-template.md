@@ -46,7 +46,7 @@ Hover, active and focus colours are derived from these by Bootstrap. Status colo
 Shared components in `src/components/` to reuse before writing markup (rule 2), e.g.:
 
 - `<PageHeader>` (`src/components/page-header/`, crew's starter): the one `<h1>`, the description line, an optional action and a slot for tabs; every normal page uses it on the full `.container` width
-- `<Sheet>`: dialogs and bottom sheets, title left and close (X) right
+- `<Sheet>`: dialogs, centred on every device (never a bottom sheet), title left and close (X) right
 - `<ConfirmDialog>`: "Are you sure?"
 - `<Tabs>`: between sub-pages
 - `<EmptyState>`, `<LoadError>`, `<Skeleton>`: list states
