@@ -109,7 +109,7 @@ A project's old agent with the same name as a crew agent is a separate agent (`b
 
 ### Local ports
 
-Every project on my machine has its own port in 8790–8796, so they can all run at once without one project's pages reaching another's API. They're the only local addresses the Google sign-in client and the Maps browser key allow (exact `http://127.0.0.1:<port>/api/auth/callback` redirect URIs), so every local server, `npm run dev` included, listens on `127.0.0.1` and is opened at `127.0.0.1`, never `localhost`. A project's dev and test servers share its port, so stop `npm run dev` before a smoke or e2e run. If something already answers on the port when the e2e tests start, a public site (`SIGN_IN_AS` null) runs against it and leaves it running; a site with sign-in stops at once with an error, since that server doesn't know the run's `E2E_SECRET`.
+Every project on my machine has its own port in 8790–8799, so they can all run at once without one project's pages reaching another's API. They're the only local addresses the Google sign-in client and the Maps browser key allow (exact `http://127.0.0.1:<port>/api/auth/callback` redirect URIs), so every local server, `npm run dev` included, listens on `127.0.0.1` and is opened at `127.0.0.1`, never `localhost`. A project's dev and test servers share its port, so stop `npm run dev` before a smoke or e2e run. If something already answers on the port when the e2e tests start, a public site (`SIGN_IN_AS` null) runs against it and leaves it running; a site with sign-in stops at once with an error, since that server doesn't know the run's `E2E_SECRET`.
 
 | Port | Project                                                           | `dev:api` (internal) |
 | ---- | ----------------------------------------------------------------- | -------------------- |
@@ -120,6 +120,7 @@ Every project on my machine has its own port in 8790–8796, so they can all run
 | 8794 | where-is-jess: `npm run dev` and e2e server on `out/`             | 8782                 |
 | 8795 | manishka-jayasundera: `npm run dev`, smoke and e2e server on `out/` | (no API)             |
 | 8796 | template (the starting point for a new site): `npm run dev`, smoke and e2e server on `out/`; also the spare, for exploring with an extra `wrangler pages dev` | (no API)             |
+| 8799 | games: `npm run dev`, smoke and e2e server on `out/` (its Imposter and Gloomhaven smoke tests use 8797 and 8798) | (same port)          |
 
 A project sets its port in `package.json` (`"dev": "next dev -H 127.0.0.1 -p <port>"`) and `e2e/project.ts` (`PORT`). `next dev` proxies `/api` to the project's own `wrangler pages dev` (`dev:api` in `package.json`, the proxy in `next.config.ts`); that port is only used inside the machine, so it isn't in Google's lists. A new project takes the spare port, and its URI goes into the Google client first.
 
