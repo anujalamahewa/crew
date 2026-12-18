@@ -47,9 +47,12 @@ const STARTERS = new Set([
 /**
  * Starter folders: a component copied once, then the project's own. The page
  * header is adapted per project (its motion wrapper, its spacing), so syncing
- * would overwrite a working version.
+ * would overwrite a working version. The footer's words are each site's own.
  */
-const STARTER_DIRS = ["src/components/page-header/"];
+const STARTER_DIRS = [
+  "src/components/page-header/",
+  "src/components/site-footer/",
+];
 
 /** Templates that are starting points, filled in per project: never compared. */
 const isStarter = (file) =>

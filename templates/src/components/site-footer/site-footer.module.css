@@ -1,0 +1,13 @@
+/* Caption size (12px), and room under the text for the snow pile (<Snow>'s
+   meltAt, 28px by default) and the iPhone's home bar. With <Snowman>, give
+   phones about 5rem so the text clears him. */
+.footer {
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+  font-size: var(--font-size-caption);
+}
+
+/* Tall enough to tap (24px or more) inside small text. */
+.link {
+  display: inline-block;
+  padding-block: 0.25rem;
+}

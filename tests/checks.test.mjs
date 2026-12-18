@@ -621,3 +621,54 @@ test("site.mjs refuses to test a server it didn't start", async (t) => {
   assert.equal(status, 1, output);
   assert.match(output, /already answers on port/);
 });
+
+test("check-repo keeps the footer centred, stacked on phones, without an arrow", (t) => {
+  const dir = fixture(t, "check-repo.mjs");
+  write(dir, "src/app/page.tsx", PAGE);
+  for (const file of ["site-footer.tsx", "site-footer.module.css"])
+    cpSync(
+      join(templates, "src", "components", "site-footer", file),
+      join(dir, "src", "components", "site-footer", file),
+      { recursive: true },
+    );
+  write(dir, "src/lib/site.ts", 'export const site = { name: "Site" };\n');
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+  // crew's starter passes.
+  const fine = run(dir, "check-repo.mjs");
+  assert.equal(fine.status, 0, fine.output);
+
+  write(
+    dir,
+    "src/components/site-footer/site-footer.tsx",
+    `import styles from "./site-footer.module.css";
+export function SiteFooter() {
+  return (
+    <footer id="site-footer" className={styles.footer}>
+      <div className={styles.link}>
+        <p>© Site</p>
+        <p>Designed by <a href="https://anujalamahewa.com" target="_blank" rel="noreferrer">Anuja Lamahewa<span aria-hidden="true"> ↗</span></a></p>
+      </div>
+    </footer>
+  );
+}
+`,
+  );
+  write(
+    dir,
+    "src/components/site-footer/site-footer.module.css",
+    ".footer {\n  font-size: var(--font-size-caption);\n}\n\n.link {\n  display: flex;\n  justify-content: space-between;\n}\n",
+  );
+  const bad = run(dir, "check-repo.mjs");
+  assert.equal(bad.status, 1);
+  for (const expected of [
+    "the footer isn't centred",
+    "the footer's parts don't stack on phones",
+    "an arrow in the footer",
+    "the footer's credit opens a new tab",
+    "site-footer.module.css:7: the footer is split left and right",
+  ])
+    assert.ok(
+      bad.output.includes(expected),
+      `missing: ${expected}\n${bad.output}`,
+    );
+});

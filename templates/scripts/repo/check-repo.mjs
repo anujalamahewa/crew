@@ -9,6 +9,8 @@
 //   tokens (var(--font-size-*), from src/app/globals.scss) or inherit.
 // - Page width: only src/styles/_crew-rules.scss sets .container's width and
 //   side margins, so every site lines up the same way.
+// - Footer: a footer with the credit is centred, one line from 768px up and a
+//   line per part on phones, and its credit has no arrow or new tab.
 //
 // Exits 1 if anything is found. Files and folders that git ignores are skipped.
 // Shared baseline from crew's templates: don't edit per project.
@@ -250,6 +252,7 @@ const UI_RULES = {
   clickable: "clickable-div",
   field: "small-field",
   width: "page-width",
+  footer: "footer",
 };
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").at(-1) ?? "";
@@ -602,6 +605,69 @@ if (files.includes("src/styles/_crew-rules.scss")) {
         text,
         index,
         "sets the page's width or side margins; crew's _crew-rules.scss does that for every project (rule 6)",
+      );
+    }
+  }
+}
+
+// The footer (bootstrap skill, Layout): a footer with the credit is centred on
+// every screen, each part a `d-block d-md-inline` span (one line from 768px,
+// a line per part on phones), and the credit opens in the same tab without an
+// arrow. A footer without the credit (the portfolio's own) is the site's own.
+for (const file of sources.filter((f) => f.startsWith("src/"))) {
+  const text = readFileSync(join(root, file), "utf8");
+  const at = text.search(/id=\{?["'`]site-footer["'`]/);
+  if (at === -1 || !text.includes("anujalamahewa.com")) continue;
+  const flag = (index, message) => {
+    if (allowed(text, index, UI_RULES.footer)) return;
+    uiReport(
+      UI_RULES.footer,
+      file,
+      text,
+      index,
+      `${message} (bootstrap skill, footer)`,
+    );
+  };
+  const start = text.lastIndexOf("<footer", at);
+  const tag = text.slice(start, text.indexOf(">", at) + 1);
+  if (start === -1 || !/\btext-center\b/.test(tag))
+    flag(at, "the footer isn't centred: give <footer> text-center");
+  if (!/\bd-md-inline\b/.test(text))
+    flag(
+      at,
+      "the footer's parts don't stack on phones: wrap each in <span className=\"d-block d-md-inline\">",
+    );
+  for (const match of text.matchAll(/↗|&#8599;|&#x2197;|&nearr;|\\u2197/gi))
+    flag(
+      match.index ?? 0,
+      "an arrow in the footer; the credit is a plain link",
+    );
+  for (const match of text.matchAll(/<a\b[^>]*anujalamahewa\.com[^>]*>/g))
+    if (/\btarget=/.test(match[0]))
+      flag(
+        match.index ?? 0,
+        "the footer's credit opens a new tab; it opens in the same tab",
+      );
+  for (const match of text.matchAll(/justify-content-(?:\w+-)?between/g))
+    flag(match.index ?? 0, "the footer is split left and right; centre it");
+  // Its CSS Module: a flex row that pushes the parts to the edges.
+  for (const imported of text.matchAll(
+    /import\s+\w+\s+from\s+["'](\.{1,2}\/[^"']+\.module\.css)["']/g,
+  )) {
+    const css = join(dirname(file), imported[1]).replaceAll("\\", "/");
+    if (!files.includes(css)) continue;
+    const cssText = readFileSync(join(root, css), "utf8");
+    for (const match of cssText.matchAll(
+      /justify-content\s*:\s*space-between/g,
+    )) {
+      if (inComment(lineAt(cssText, match.index ?? 0))) continue;
+      if (allowed(cssText, match.index ?? 0, UI_RULES.footer)) continue;
+      uiReport(
+        UI_RULES.footer,
+        css,
+        cssText,
+        match.index ?? 0,
+        "the footer is split left and right; centre it (bootstrap skill, footer)",
       );
     }
   }
