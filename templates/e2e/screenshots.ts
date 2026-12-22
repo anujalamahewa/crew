@@ -9,6 +9,11 @@
 // e2e-screenshots-diff/ shows the changed pixels in red and the box changes in
 // <name>.layout.json; both hold only what changed this run. The screenshots
 // agent compares them.
+// Every screenshot has its elements outlined, so misalignment shows: blue
+// around boxes, orange around controls (links, buttons, fields, tabs); text
+// and hidden elements have none. The outlines take no space, so the layout is
+// the page's own. OUTLINES numbers their style: a kept screenshot taken with
+// another (or none) is replaced on the next run, as a style change.
 // Shared baseline from crew's templates: don't edit per project.
 
 import {
@@ -51,6 +56,41 @@ export async function cutToScreenshotLimit(page: Page) {
   }, MAX_SCREENSHOT_PX);
 }
 
+/** The outline style's number: change OUTLINE_CSS, add one. */
+const OUTLINES = 1;
+
+/**
+ * Outlines inside each element's edge (offset -1px, so a parent that clips
+ * doesn't hide them, and neighbours' don't overlap).
+ */
+const OUTLINE_CSS = `
+  body * {
+    outline: 1px solid rgb(37 99 235 / 75%) !important;
+    outline-offset: -1px !important;
+  }
+  :is(a, button, input, select, textarea, summary, [role="button"], [role="tab"], [role="link"]) {
+    outline-color: rgb(234 88 12 / 90%) !important;
+  }
+  :is(span, strong, em, b, i, small, abbr, code, kbd, mark, s, u, sup, sub, time, br, wbr, q, cite, var, svg, svg *, canvas, .visually-hidden, .visually-hidden-focusable) {
+    outline: none !important;
+  }
+  .badge {
+    outline: 1px solid rgb(37 99 235 / 75%) !important;
+  }
+`;
+
+/**
+ * Draws the outlines, as a constructed style sheet: a page's Content Security
+ * Policy doesn't block one, as it can a <style> tag.
+ */
+async function drawOutlines(page: Page) {
+  await page.evaluate((css) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }, OUTLINE_CSS);
+}
+
 const layoutFile = (png: string) => png.replace(/\.png$/, ".layout.json");
 
 const readLayout = (file: string): Layout | null => {
@@ -82,13 +122,23 @@ export async function keepScreenshot(
   mkdirSync(dirname(latest), { recursive: true });
   // Before clipping the page for a too-tall screenshot: the boxes are of the
   // page as it is, not of the clipping wrapper.
-  const layout = await layoutOf(page, data);
+  const layout: Layout = {
+    ...(await layoutOf(page, data)),
+    outlines: OUTLINES,
+  };
+  const alignment = layout.alignment ?? [];
+  if (alignment.length)
+    info.annotations.push({
+      type: "alignment",
+      description: `${alignment.length} note(s) in ${file.replace(/\.png$/, ".layout.json")}: ${alignment.slice(0, 2).join("; ")}`,
+    });
   const latestLayout = layoutFile(latest);
   const keptLayout = layoutFile(kept);
   const previousLayout = layoutFile(previous);
   const diffLayout = layoutFile(diff);
   writeLayout(latestLayout, layout);
 
+  await drawOutlines(page);
   if (fullPage) await cutToScreenshotLimit(page);
   await page.screenshot({ path: latest, fullPage });
 
@@ -105,7 +155,13 @@ export async function keepScreenshot(
   const boxes = before
     ? compareLayouts(before, layout)
     : { changed: false, differences: [] as string[] };
-  const changed = image.changed || boxes.changed;
+  // Taken with another outline style (or none): a new look, not a new layout.
+  const restyled = before?.outlines !== OUTLINES;
+  if (restyled)
+    boxes.differences.unshift(
+      "outlines: the screenshot style changed (not the layout); compare from the next run",
+    );
+  const changed = image.changed || boxes.changed || restyled;
   if (changed) {
     for (const path of [previous, diff])
       mkdirSync(dirname(path), { recursive: true });
@@ -125,6 +181,7 @@ export async function keepScreenshot(
       boxes.changed
         ? `${boxes.differences.length} box change(s): ${boxes.differences.slice(0, 3).join("; ")}`
         : "",
+      restyled ? "new outline style" : "",
     ]
       .filter(Boolean)
       .join("; ");
