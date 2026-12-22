@@ -85,9 +85,12 @@ const CONTROLS = [
  * - controls in one row (a flex or grid line) of different heights, or not on
  *   one line;
  * - neighbours in a row whose tops, centres and bottoms all miss each other by
- *   a few pixels, or in a column whose lefts, centres and rights do;
+ *   a few pixels (not an icon or bullet under half its neighbour's height,
+ *   which lines up with a line of text), or in a column whose lefts, centres
+ *   and rights do;
  * - an element sticking out of its parent's sides (not one placed on
- *   purpose: absolute, fixed, sticky or a negative margin).
+ *   purpose: absolute, fixed, sticky or a negative margin; nor one inside a
+ *   box that scrolls or clips sideways, like a row of chips).
  * The same note in many places (every row of a list) is kept once, counted.
  */
 export async function alignmentOf(page: Page): Promise<string[]> {
@@ -244,12 +247,15 @@ export async function alignmentOf(page: Page): Promise<string[]> {
             const b = line[i] as Element;
             const ra = rectOf(a);
             const rb = rectOf(b);
+            // An icon or bullet beside text lines up with its first line, not
+            // the text's box: one under half the other's height isn't compared.
+            if (Math.min(ra.h, rb.h) < Math.max(ra.h, rb.h) / 2) continue;
             const [edge, gap] = closest([
               ["tops", Math.abs(ra.y - rb.y)],
               ["centres", Math.abs(ra.y + ra.h / 2 - (rb.y + rb.h / 2))],
               ["bottoms", Math.abs(ra.y + ra.h - (rb.y + rb.h))],
             ]);
-            if (gap > tolerance && gap <= near)
+            if (round(gap) > tolerance && round(gap) <= near)
               note(
                 (name) =>
                   `side by side, ${name(a)} and ${name(b)} miss lining up by ${round(gap)}px (${edge})`,
@@ -271,7 +277,7 @@ export async function alignmentOf(page: Page): Promise<string[]> {
               ["centres", Math.abs(ra.x + ra.w / 2 - (rb.x + rb.w / 2))],
               ["rights", Math.abs(ra.x + ra.w - (rb.x + rb.w))],
             ]);
-            if (gap > tolerance && gap <= near)
+            if (round(gap) > tolerance && round(gap) <= near)
               note(
                 (name) =>
                   `one above the other, ${name(a)} and ${name(b)} miss lining up by ${round(gap)}px (${edge})`,
@@ -280,9 +286,20 @@ export async function alignmentOf(page: Page): Promise<string[]> {
           }
         }
 
-        // Sticking out of the parent's sides, unless the parent scrolls or clips.
-        const clips = getComputedStyle(parent).overflowX !== "visible";
-        if (clips || parent === document.body) continue;
+        // Sticking out of the parent's sides, unless the parent or one around
+        // it scrolls or clips sideways (a row of chips or tabs that scrolls on
+        // a phone is made that way on purpose).
+        let held = false;
+        for (
+          let el: Element | null = parent;
+          el && el !== document.body;
+          el = el.parentElement
+        )
+          if (getComputedStyle(el).overflowX !== "visible") {
+            held = true;
+            break;
+          }
+        if (held || parent === document.body) continue;
         const rp = rectOf(parent);
         for (const el of items) {
           const r = rectOf(el);
