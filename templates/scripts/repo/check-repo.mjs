@@ -654,7 +654,7 @@ for (const file of sources.filter((f) => f.startsWith("src/"))) {
   for (const imported of text.matchAll(
     /import\s+\w+\s+from\s+["'](\.{1,2}\/[^"']+\.module\.css)["']/g,
   )) {
-    const css = join(dirname(file), imported[1]).replaceAll("\\", "/");
+    const css = join(dirname(file), imported[1] ?? "").replaceAll("\\", "/");
     if (!files.includes(css)) continue;
     const cssText = readFileSync(join(root, css), "utf8");
     for (const match of cssText.matchAll(

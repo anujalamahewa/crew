@@ -22,7 +22,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium, type FullConfig } from "@playwright/test";
+import { type Browser, chromium, type FullConfig } from "@playwright/test";
 import * as project from "./project";
 import { SCREENS } from "./routes";
 
@@ -152,6 +152,41 @@ function stripHtml(device: string, rows: Shot[][]) {
   </style></head><body>${body}</body></html>`;
 }
 
+/** Takes one device's strip in the browser and writes it to `out`. */
+async function takeStrip(
+  browser: Browser,
+  latest: string,
+  device: string,
+  shots: Shot[],
+) {
+  const { rows, width, height, scale } = fitLayout(shots);
+  const html = join(latest, `.${device}-flow.html`);
+  const out = join(latest, `${device}.png`);
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(html, stripHtml(device, rows));
+  const page = await browser.newPage({
+    viewport: { width, height },
+    deviceScaleFactor: 1,
+  });
+  try {
+    await page.goto(pathToFileURL(html).href, { waitUntil: "load" });
+    const broken = await page.$$eval(
+      "img",
+      (imgs) => imgs.filter((img) => !img.naturalWidth).length,
+    );
+    if (broken) throw new Error(`${broken} screenshot(s) didn't load`);
+    await page.screenshot({ path: out, fullPage: true });
+  } finally {
+    await page.close();
+    rmSync(html, { force: true });
+  }
+  const scaled = scale < 1 ? `, scaled to ${Math.round(scale * 100)}%` : "";
+  const lines = rows.length > 1 ? ` in ${rows.length} rows` : "";
+  process.stdout.write(
+    `Flow: e2e-screenshots-latest/${device}.png (${shots.length} screens${lines}${scaled})\n`,
+  );
+}
+
 /**
  * Builds e2e-screenshots-latest/<device>.png for every device that took
  * screenshots since `since` (the run's start, from Date.now()).
@@ -186,35 +221,9 @@ export async function buildFlowStrips(config: FullConfig, since: number) {
 
   const browser = await chromium.launch();
   try {
-    for (const { device, shots } of strips) {
-      const { rows, width, height, scale } = fitLayout(shots);
-
-      const html = join(latest, `.${device}-flow.html`);
-      const out = join(latest, `${device}.png`);
-      mkdirSync(dirname(out), { recursive: true });
-      writeFileSync(html, stripHtml(device, rows));
-      const page = await browser.newPage({
-        viewport: { width, height },
-        deviceScaleFactor: 1,
-      });
-      try {
-        await page.goto(pathToFileURL(html).href, { waitUntil: "load" });
-        const broken = await page.$$eval(
-          "img",
-          (imgs) => imgs.filter((img) => !img.naturalWidth).length,
-        );
-        if (broken) throw new Error(`${broken} screenshot(s) didn't load`);
-        await page.screenshot({ path: out, fullPage: true });
-      } finally {
-        await page.close();
-        rmSync(html, { force: true });
-      }
-      const scaled = scale < 1 ? `, scaled to ${Math.round(scale * 100)}%` : "";
-      const lines = rows.length > 1 ? ` in ${rows.length} rows` : "";
-      console.log(
-        `Flow: e2e-screenshots-latest/${device}.png (${shots.length} screens${lines}${scaled})`,
-      );
-    }
+    for (const { device, shots } of strips)
+      // oxlint-disable-next-line no-await-in-loop -- one strip at a time: each is a large image
+      await takeStrip(browser, latest, device, shots);
   } finally {
     await browser.close();
   }
