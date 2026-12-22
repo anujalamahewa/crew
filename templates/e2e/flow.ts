@@ -42,7 +42,9 @@ const LABEL = 28;
  * without it gets pages A to Z.
  */
 function flowOrder(): string[] {
-  const flow = (project as Record<string, unknown>).FLOW;
+  // Read as project.FLOW behind an `in` check: knip counts it as used, and a
+  // project.ts without FLOW still type-checks.
+  const flow: unknown = "FLOW" in project ? project.FLOW : [];
   return Array.isArray(flow)
     ? flow.filter((name): name is string => typeof name === "string")
     : [];
