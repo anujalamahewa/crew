@@ -237,10 +237,17 @@ export async function layoutProblems(
 
       // A grid of equal columns (the cards on a list page) where one card is
       // far taller than another in the same row: something in it is the
-      // wrong size. Rows are the columns that start at the same top.
+      // wrong size. Rows are the columns that start at the same top. Only a
+      // column that is one card counts: a column holding a list of cards
+      // (a timeline beside a calendar) isn't compared by its first item.
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
+      const ownCards = (col: Element) =>
+        [...col.querySelectorAll(".card")].filter(
+          (card) => !card.parentElement?.closest(".card"),
+        );
       for (const grid of (inside ?? document.body).querySelectorAll(".row")) {
         const cols = [...grid.children].filter(
-          (col) => shown(col) && col.querySelector(".card"),
+          (col) => shown(col) && ownCards(col).length === 1,
         );
         if (cols.length < 2) continue;
         const widths = cols.map((col) => col.getBoundingClientRect().width);
