@@ -45,7 +45,7 @@ Never present a source finding as seen, and never say "looks fine" from source a
 4. **Judge each category** rather than only repeating the audit:
    - **frame:** content width, left/right margin, h1 size and position, description line, nav height, first-section top, grid columns. A page that doesn't match its peers is a finding even if it looks fine alone. `FRAME_EXCEPTIONS` is only for a page with its own full-screen layout (home, map, hero), not a page that drifted.
    - **overflow / grid / overlap:** clipped text, sideways scroll, unequal card heights, a card stretched across a desktop, controls that don't fill their row.
-   - **contrast:** measured in light and dark, including text on soft backgrounds. A ratio the audit reports is evidence; a hex pair read from source is not.
+   - **contrast:** measured in light mode (the devices are light only for now), including text on soft backgrounds; dark mode is read only. A ratio the audit reports is evidence; a hex pair read from source is not.
    - **tap / focus / a11y:** targets under 24px are blocking, under 44px are noted; focus rings, invisible focus stops and axe results. A keyboard order or screen-reader claim still needs a person.
    - **console / layout:** failed requests, broken images, popups off screen.
 5. **Check the states the audit can't reach** in source: loading, empty and error states; a dialog's focus trap, Escape and return focus; a form's validation and announcement. Say they are read only.
