@@ -9,7 +9,7 @@
 // report.json for crew:bootstrap to read. Run it after a build:
 //
 //   npm run ui:audit                          # mobile + desktop
-//   npm run ui:audit -- --project=mobile-dark # one device
+//   npm run ui:audit -- --project=mobile      # one device
 //
 // Requires @axe-core/playwright for the accessibility pass (optional: without
 // it the audit says so and runs the rest).
