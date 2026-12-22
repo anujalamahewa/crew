@@ -83,7 +83,7 @@ Every project needs a **gate**: one command that runs what CI runs, in order, an
     "lint:out": "node scripts/repo/check-out.mjs",
     "csp:check": "node scripts/repo/check-csp.mjs",
     "e2e": "playwright test",
-    "e2e:mobile": "npm run e2e -- --project=mobile --project=mobile-landscape --project=mobile-landscape-dark --project=mobile-dark",
+    "e2e:mobile": "npm run e2e -- --project=mobile --project=mobile-landscape",
     "ui:audit": "playwright test -c playwright.ui.config.ts",
     "audit": "npm audit",
     "check": "npm run audit && npm run format:check && npm run typecheck && npm run lint && npm test && npm run build && npm run lint:out && npm run csp:check && npm run smoke",

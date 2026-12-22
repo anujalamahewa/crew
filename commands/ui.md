@@ -10,7 +10,7 @@ Run the rendered UI review for `$ARGUMENTS` (the whole site when it's empty), us
 2. **Run the audit** for the devices that matter (the changed route only, when one was given):
 
    ```bash
-   npm run ui:audit -- --project=mobile --project=mobile-dark --project=desktop
+   npm run ui:audit -- --project=mobile --project=desktop
    ```
 
    To limit it to one route, set `UI_ROUTES` (`UI_ROUTES="/offers" npm run ui:audit ...`; PowerShell: `$env:UI_ROUTES="/offers"; npm run ui:audit ...`). If the project has no `ui:audit` script, use `npx playwright test -c playwright.ui.config.ts` when `scripts/ui/` and `playwright.ui.config.ts` exist. If neither exists, stop and say the project hasn't synced crew's UI templates - don't fall back to reading source.

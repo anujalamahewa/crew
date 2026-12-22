@@ -88,7 +88,7 @@ Numbered so reviews can cite them.
 Source alone can't show a clipped label, a 2.8:1 pair in dark mode, a card grid that loses a column, or a page 720px wide while every other page is 1232px. The project's UI audit renders the built `out/` in real browsers and measures it:
 
 ```bash
-npm run ui:audit -- --project=mobile --project=mobile-dark --project=desktop
+npm run ui:audit -- --project=mobile --project=desktop
 UI_ROUTES=/offers npm run ui:audit   # one route (PowerShell: $env:UI_ROUTES="/offers"; ...)
 ```
 

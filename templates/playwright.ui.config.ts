@@ -3,7 +3,7 @@
 // e2e-ui/<device>/ instead of the e2e screenshots. Run it after a build:
 //
 //   npm run ui:audit
-//   npm run ui:audit -- --project=mobile-dark
+//   npm run ui:audit -- --project=mobile
 //
 // It is not part of `npm run e2e` or the gate: it needs a build, a browser
 // and (for signed-in pages) a local database copy. crew:bootstrap runs it

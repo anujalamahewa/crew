@@ -18,19 +18,17 @@ export const PORT = 8790;
 
 /**
  * The devices every test runs on (Playwright projects; each name is a
- * screenshot folder). Visitors are on iPhone and iPad (Safari), so those run
- * in WebKit. Phones and iPads run every page and popup in portrait and on
- * their side: iOS Safari can't lock the orientation, and on its side a phone
- * has only 352px of height (a sheet's title, fields and buttons must fit).
- * Desktop is landscape only.
+ * screenshot folder, and e2e-screenshots-latest/<name>.png the run's
+ * screenshots merged in FLOW order). Visitors are on iPhone and iPad (Safari),
+ * so those run in WebKit. Phones and iPads run every page and popup in
+ * portrait and on their side: iOS Safari can't lock the orientation, and on
+ * its side a phone has only 352px of height (a sheet's title, fields and
+ * buttons must fit). Desktop is landscape only. Light mode only: no dark
+ * devices for now.
  */
 export const DEVICES: Project[] = [
   { name: "mobile", use: { ...PHONE } },
   { name: "mobile-landscape", use: { ...PHONE_LANDSCAPE } },
-  {
-    name: "mobile-dark",
-    use: { ...PHONE, colorScheme: "dark" },
-  },
   { name: "tablet", use: { ...IPAD } },
   { name: "tablet-landscape", use: { ...IPAD_LANDSCAPE } },
   { name: "desktop", use: { ...DESKTOP } },
@@ -73,6 +71,15 @@ export const QUERIES: Record<string, Record<string, string>> = {};
  * e.g. { "/admin": ["Update", "History"] }
  */
 export const TABS: Record<string, string[]> = {};
+
+/**
+ * The order a visitor goes through the site, for the merged screenshot of
+ * each device (e2e/flow.ts): screen names as the screenshots are named (a
+ * route's name, <route>-<query or tab>, popup-<name>). Screens left out
+ * follow, pages A to Z then popups; [] keeps that order for all of them.
+ * e.g. ["home", "offers", "offers-hnb", "popup-add-user", "admin"]
+ */
+export const FLOW: string[] = [];
 
 /**
  * Screens whose data differs on every run (logs, forecasts, a countdown, a

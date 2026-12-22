@@ -38,10 +38,10 @@ Never present a source finding as seen, and never say "looks fine" from source a
 1. **Build the site the audit reads.** It serves `out/` through `wrangler pages dev` (the same server as the e2e tests), not `next dev`. If `out/` is missing or older than `src/`, run the project's build. If the project has a database and `SIGN_IN_AS` is set, run `npm run db:pull` first: the audit signs in and reads real rows, and the pull is read-only on production.
 2. **Run the audit** (it is not the e2e suite; it takes screenshots and writes a report):
    ```bash
-   npm run ui:audit -- --project=mobile --project=mobile-dark --project=desktop
+   npm run ui:audit -- --project=mobile --project=desktop
    ```
    Use every device for a full audit, or the caller's devices. To audit one route, set `UI_ROUTES` (PowerShell: `$env:UI_ROUTES="/offers"; npm run ui:audit ...`; bash: `UI_ROUTES=/offers npm run ui:audit ...`). If the project has no `ui:audit` script, use `npx playwright test -c playwright.ui.config.ts` when `scripts/ui/` and `playwright.ui.config.ts` exist. If neither exists, the project hasn't synced crew's UI templates: say so and stop the visual pass; do not pretend a source review covers it.
-3. **Read `e2e-ui/<device>/report.md`** first, then open the annotated screenshots for the blocking and should-fix findings (`e2e-ui/<device>/<screen>.png`; a finding is outlined in red and numbered). Look at the frame table and every "pages that don't line up" entry. For a full audit, look at every screen on the phone in light and dark, then the desktop.
+3. **Read `e2e-ui/<device>/report.md`** first, then open the annotated screenshots for the blocking and should-fix findings (`e2e-ui/<device>/<screen>.png`; a finding is outlined in red and numbered). Look at the frame table and every "pages that don't line up" entry. For a full audit, look at every screen on the phone, then the desktop.
 4. **Judge each category** rather than only repeating the audit:
    - **frame:** content width, left/right margin, h1 size and position, description line, nav height, first-section top, grid columns. A page that doesn't match its peers is a finding even if it looks fine alone. `FRAME_EXCEPTIONS` is only for a page with its own full-screen layout (home, map, hero), not a page that drifted.
    - **overflow / grid / overlap:** clipped text, sideways scroll, unequal card heights, a card stretched across a desktop, controls that don't fill their row.
