@@ -49,7 +49,7 @@ wrangler d1 export <database> --remote --output=database/downloads/<database>.sq
 
 - Time Travel is always on: restore to any minute in the last 7 days on Workers Free, 30 days on Workers Paid. Check a point with `wrangler d1 time-travel info <database> --timestamp=...`, then `wrangler d1 time-travel restore <database> --bookmark=...` (or `--timestamp=...`).
 - A restore overwrites the database in place and is destructive: it needs explicit approval, and the restore prints a bookmark that undoes it. Note it before proceeding.
-- For a longer-kept backup, `wrangler d1 export` to `database/downloads/` (gitignored, personal data). Keep the export until the deploy is confirmed.
+- For a longer-kept backup, `wrangler d1 export` to `database/downloads/` (gitignored, personal data). Keep the export until the deploy is confirmed. An export makes the whole database refuse queries while it runs (D1 error 7500, every site on a shared database) and can't overlap another: never run one routinely, e.g. before every build or test run; `npm run db:pull` reads with plain queries instead.
 - A failed migration is recovered by restoring to the bookmark before it, then fixing the migration; never by editing applied files.
 
 ## Data health
