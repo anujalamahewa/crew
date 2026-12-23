@@ -156,6 +156,9 @@ function literal(/** @type {unknown} */ value) {
   return `'${String(value).replaceAll("'", "''")}'`;
 }
 
+/** A schema row's statement. */
+const create = (/** @type {Row} */ row) => `${row.sql};`;
+
 /**
  * A database's copied tables, as SQL that makes them: the CREATE TABLEs, an
  * INSERT per row, then the indexes, views and triggers (in that order).
@@ -179,7 +182,6 @@ function snapshot(/** @type {string} */ where) {
       return `INSERT INTO "${table}" (${columns.map((c) => `"${c}"`).join(", ")}) VALUES (${columns.map((c) => literal(row[c])).join(", ")});`;
     }),
   );
-  const create = (/** @type {Row} */ row) => `${row.sql};`;
   return {
     tables,
     rows: inserts.length,
