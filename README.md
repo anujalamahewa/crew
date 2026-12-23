@@ -251,9 +251,9 @@ Optional, beside `<Snow>`: `<Snowman />` in the root layout, after `<Snow>`. A s
 
 ### Live data: [`templates/scripts/db/pull.mjs`](templates/scripts/db/pull.mjs)
 
-`npm run db:pull` replaces the local D1 database, and the R2 files its pages show, with a fresh copy of production: it exports production (read-only), saves the local tables to `database/downloads/<database>-local-backup.sql` and drops them, imports the export, applies local migrations, then copies the listed R2 objects over the local ones. It works while `wrangler pages dev` is running. Tests and screenshots always run on this, never on seeded samples.
+`npm run db:pull` replaces the local D1 database, and the R2 files its pages show, with a fresh copy of production: it exports production (read-only), saves the local tables to `database/downloads/<database>-local-backup.sql` and drops them (children before the tables they refer to), imports the export, adds the indexes, triggers and views production has on those tables (an export of only some tables leaves them out), applies local migrations, then copies the listed R2 objects over the local ones. It works while `wrangler pages dev` is running. Tests and screenshots always run on this, never on seeded samples.
 
-Settings: `scripts/db/pull.json` (the database name, a `tablePrefix` when the database is shared with other projects, and the R2 buckets with a query listing the keys to copy; `"optional": true` on a bucket entry skips keys production doesn't have, such as an older format only some rows use). Add `"db:pull": "node scripts/db/pull.mjs"` and gitignore `/database/downloads/` (personal data).
+Settings: `scripts/db/pull.json` (the database name, a `tablePrefix` when the database is shared with other projects (one prefix or a list), and the R2 buckets with a query listing the keys to copy; `"optional": true` on a bucket entry skips keys production doesn't have, such as an older format only some rows use). Add `"db:pull": "node scripts/db/pull.mjs"` and gitignore `/database/downloads/` (personal data). A project that wants live data before every local build starts its build with it: `"build": "node scripts/db/pull.mjs --build && ..."`. With `--build` it is skipped in CI, and a failure (offline, no Cloudflare login) only warns, so the build goes on.
 
 ## Commit identity hooks
 
