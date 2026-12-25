@@ -48,6 +48,7 @@ Shared components in `src/components/` to reuse before writing markup (rule 2), 
 - `<PageHeader>` (`src/components/page-header/`, crew's starter): the one `<h1>`, the description line, an optional action and a slot for tabs; every normal page uses it on the full `.container` width
 - `<SiteFooter>` (`src/components/site-footer/`, crew's starter): centred; the name and year and the credit, one line on iPad and desktop, one line each on phones
 - `<Sheet>`: dialogs, centred on every device (never a bottom sheet), title left and close (X) right
+- `<PopupPanel>` (`src/components/popup-panel/`, crew's shared file): the moving part of `<Sheet>` and every dialog; grows from the tap
 - `<ConfirmDialog>`: "Are you sure?"
 - `<Tabs>`: between sub-pages
 - `<EmptyState>`, `<LoadError>`, `<Skeleton>`: list states
@@ -56,7 +57,7 @@ Shared components in `src/components/` to reuse before writing markup (rule 2), 
 
 ## Motion
 
-- Presets in `src/components/motion/motion.tsx`: <what it exports>.
+- Shared springs, exits and `stagger()` in `src/components/motion/presets.ts` (crew's, never edited here); the project's own in `src/components/motion/motion.tsx`: <what it exports>.
 - <View Transitions: set up or not.>
 
 ## Allowed exceptions

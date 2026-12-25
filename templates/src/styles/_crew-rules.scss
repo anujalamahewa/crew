@@ -29,6 +29,20 @@
   --font-size-icon-lg: #{$icon-font-size-lg}; // 32px
 }
 
+// Motion: one set of durations and curves for every CSS transition, so
+// everything moves alike (Motion's springs, for what React animates, are in
+// src/components/motion/presets.ts). check-repo.mjs rejects a raw
+// cubic-bezier() in a CSS Module. Only a decoration has a time of its own.
+:root {
+  --motion-press: 80ms; // a press landing: felt at once
+  --motion-fast: 150ms; // colours, borders, small fades, things leaving
+  --motion-base: 300ms; // things that move: lifts, underlines, chevrons
+  --motion-slow: 450ms; // big changes: a page, a panel
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); // arriving: fast, then settles
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); // from one place to another
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); // goes a little past, back
+}
+
 @include media-breakpoint-up(md) {
   :root {
     --font-size-title-md: #{$h2-font-size}; // 24px
@@ -165,9 +179,9 @@ h1,
 // whileTap in the component.
 .card-interactive {
   transition:
-    box-shadow 0.25s ease,
-    border-color 0.25s ease,
-    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-spring);
 
   @media (hover: hover) {
     &:hover {
@@ -205,8 +219,10 @@ h1,
   }
 }
 
-// Press feedback: every button, chip, tab and page link shrinks while the
-// finger is on it and springs back ($btn-transition). Phones and iPads first:
+// Press feedback: every button, chip, tab and page link squashes (a little
+// more in height than width) while the finger is on it and springs back
+// ($btn-transition). It goes down in --motion-press, not at the spring's
+// speed, so even a quick tap is answered at once. Phones and iPads first:
 // :active is the only hover a touch screen has. (iOS Safari fires :active
 // because React listens for touchstart on the page.) Full-width list rows
 // shrink less, so their edges don't jump.
@@ -217,7 +233,9 @@ h1,
   -webkit-tap-highlight-color: transparent;
 
   &:active:not(:disabled, .disabled) {
-    transform: scale(0.94);
+    transform: scale(0.96, 0.92);
+    transition-duration: var(--motion-press);
+    transition-timing-function: ease-out;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -227,22 +245,78 @@ h1,
   }
 }
 
-.list-group-item-action:active:not(:disabled, .disabled) {
-  transform: scale(0.98);
-}
-
 // Their spring back (buttons get it from $btn-transition).
 @media (prefers-reduced-motion: no-preference) {
   .nav-link,
   .page-link,
   .list-group-item-action {
-    transition:
-      color 0.15s ease-in-out,
-      background-color 0.15s ease-in-out,
-      border-color 0.15s ease-in-out,
-      box-shadow 0.15s ease-in-out,
-      transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: $btn-transition;
   }
+
+  .list-group-item-action:active:not(:disabled, .disabled) {
+    transform: scale(0.98);
+  }
+
+  // The small controls answer a press too: a tick box, a switch, a popup's X.
+  // (Boxes spring back with $form-check-transition.)
+  .btn-close {
+    transition:
+      opacity var(--motion-fast) ease-in-out,
+      transform var(--motion-base) var(--ease-spring);
+  }
+
+  .btn-close,
+  .form-check-input {
+    &:active:not(:disabled, .disabled) {
+      transform: scale(0.88);
+      transition-duration: var(--motion-press);
+      transition-timing-function: ease-out;
+    }
+  }
+
+  // A menu button's arrow turns over while its menu is open.
+  .dropdown-toggle::after {
+    transition: transform var(--motion-base) var(--ease-spring);
+  }
+
+  .dropdown-toggle[aria-expanded="true"]::after {
+    transform: rotate(180deg);
+  }
+}
+
+// No waiting to see whether a tap is a double tap (which would zoom).
+.btn,
+.btn-close,
+.page-link,
+.nav-link,
+.dropdown-item,
+.list-group-item-action,
+.form-check-input,
+.form-check-label {
+  touch-action: manipulation;
+}
+
+// Motion never holds up the next tap: a popup on its way out
+// (src/components/popup-panel/ sets data-leaving) and a page change (View
+// Transitions) let taps through to the page. Separate rules, not one list: a
+// browser that doesn't know one selector would drop them all.
+.modal:has(> [data-leaving]) {
+  pointer-events: none;
+}
+
+.modal-backdrop:has(+ .modal > [data-leaving]) {
+  pointer-events: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+// Scrolling past the end of a popup or menu stretches it, not the page behind.
+.modal,
+.modal-body,
+.dropdown-menu {
+  overscroll-behavior: contain;
 }
 
 // Quiet actions (Edit, Clear) beside a primary one: a soft tint of the text

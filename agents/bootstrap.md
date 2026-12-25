@@ -97,6 +97,8 @@ rg -n "<Chip[^>]*href=" src -g "*.tsx"
 rg -n "nav-underline|nav-tabs|nav-pills|rounded-pill" src -g "*.tsx"
 # 11 motion.* instead of m.*
 rg -n "\bmotion\.(div|span|button|li|ul|section|aside)" src -g "*.tsx"
+# 11 springs, exits and list delays typed in a page instead of presets.ts
+rg -n "stiffness:|delay=\{(i|index) \*|modal-dialog" src -g "*.tsx"
 # 7 dialogs and sheets: focus handling, Escape, background inert, return focus
 rg -n "role=\"(dialog|alertdialog)\"|aria-modal|showModal|autoFocus|\.focus\(|inert|aria-hidden" src -g "*.tsx"
 # 7 forms: labels, descriptions, errors, input hints

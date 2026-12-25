@@ -143,6 +143,48 @@ test("check-repo keeps the page width in crew's rules", (t) => {
   assert.equal(fine.status, 0, fine.output);
 });
 
+test("check-repo keeps motion's curves in crew's rules", (t) => {
+  const dir = fixture(t, "check-repo.mjs");
+  write(
+    dir,
+    "src/app/page.tsx",
+    `import styles from "./page.module.css";\n${PAGE.replace('"container"', "{styles.box}")}`,
+  );
+  const css = (value, note = "") =>
+    write(
+      dir,
+      "src/app/page.module.css",
+      `.box {\n  transition: ${value};${note}\n}\n`,
+    );
+  css("transform 0.3s cubic-bezier(0.2, 0, 0, 1)");
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+  // A project without crew's rules has its own curves.
+  assert.equal(run(dir, "check-repo.mjs").status, 0);
+
+  write(
+    dir,
+    "src/styles/_crew-rules.scss",
+    ":root {\n  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);\n}\n",
+  );
+  const bad = run(dir, "check-repo.mjs");
+  assert.equal(bad.status, 1);
+  assert.match(bad.output, /page\.module\.css:2: a raw curve/);
+  assert.ok(!bad.output.includes("_crew-rules.scss:2"), bad.output);
+
+  css("all var(--motion-base)");
+  assert.match(run(dir, "check-repo.mjs").output, /transitions everything/);
+
+  css("transform var(--motion-base) var(--ease-out)");
+  const good = run(dir, "check-repo.mjs");
+  assert.equal(good.status, 0, good.output);
+
+  css(
+    "transform 1s cubic-bezier(0.76, 0, 0.24, 1)",
+    " /* check-repo: allow -- eyelids */",
+  );
+  assert.equal(run(dir, "check-repo.mjs").status, 0);
+});
+
 test("check-repo honours an allow comment", (t) => {
   const dir = fixture(t, "check-repo.mjs");
   write(

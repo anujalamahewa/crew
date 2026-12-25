@@ -177,7 +177,14 @@ The rendered UI review behind `crew:bootstrap` and `/crew:ui`, separate from the
 
 ### Theme: [`templates/src/styles/`](templates/src/styles/)
 
-`_crew-variables.scss` (imported by `globals.scss` after the project's variables, before Bootstrap; every value `!default`) and `_crew-rules.scss` (right after Bootstrap): the shared type scale and tokens, 16px fields, corners, cards, shadows, status colours, soft buttons, `btn-touch`, press and hover feedback, touch-sized switches. The bootstrap skill describes them under "Shared theme"; a project's `.claude/theme.md` lists only what differs.
+`_crew-variables.scss` (imported by `globals.scss` after the project's variables, before Bootstrap; every value `!default`) and `_crew-rules.scss` (right after Bootstrap): the shared type scale and tokens, 16px fields, corners, cards, shadows, status colours, soft buttons, `btn-touch`, motion's durations and curves, press and hover feedback, touch-sized switches. The bootstrap skill describes them under "Shared theme"; a project's `.claude/theme.md` lists only what differs.
+
+### Motion: [`presets.ts`](templates/src/components/motion/presets.ts) and [`popup-panel/`](templates/src/components/popup-panel/)
+
+The movement every site shares, described in the bootstrap skill's rule 11; CSS has the same in `_crew-rules.scss` (`--motion-*`, `--ease-*`). Both files are kept in step where a project has them, never added on their own.
+
+- `src/components/motion/presets.ts`: `spring`, `bouncy`, `leave` (exits), `menuMotion` (dropdown menus) and `stagger(index)`. A project's own presets go in `motion.tsx` beside it. Add `src/components/motion/presets.ts` to knip's `entry`, so the ones a project doesn't use aren't reported.
+- `src/components/popup-panel/popup-panel.tsx`: `<PopupPanel className="modal-dialog modal-dialog-centered">`, the moving part of a sheet or dialog, inside a `.modal` in an `<AnimatePresence>`. It grows out of the tap that opened it, and taps reach the page as soon as it starts to close. Focus, Escape and the backdrop stay in the project's own dialog. Needs `presets.ts`.
 
 ### Page header: [`templates/src/components/page-header/`](templates/src/components/page-header/)
 

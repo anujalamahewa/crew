@@ -253,6 +253,7 @@ const UI_RULES = {
   field: "small-field",
   width: "page-width",
   footer: "footer",
+  easing: "raw-easing",
 };
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").at(-1) ?? "";
@@ -584,6 +585,31 @@ for (const file of files.filter((f) => /\.(module\.css|css|scss)$/.test(f))) {
       match.index ?? 0,
       "removes the focus ring; keep it and style it (rule 7)",
     );
+  }
+}
+
+// Motion's curves (rule 11): _crew-rules.scss names them, so every site moves
+// alike. A project without that file has its own.
+if (files.includes("src/styles/_crew-rules.scss")) {
+  for (const file of modules) {
+    if (/^src\/components\/(?:snow|snowman)\//.test(file)) continue;
+    const text = readFileSync(join(root, file), "utf8");
+    for (const match of text.matchAll(
+      /\bcubic-bezier\(|\btransition(?:-property)?\s*:\s*all\b/g,
+    )) {
+      const index = match.index ?? 0;
+      if (inComment(lineAt(text, index))) continue;
+      if (allowed(text, index, UI_RULES.easing)) continue;
+      uiReport(
+        UI_RULES.easing,
+        file,
+        text,
+        index,
+        match[0].startsWith("cubic")
+          ? "a raw curve; use var(--ease-out), var(--ease-in-out) or var(--ease-spring) (rule 11)"
+          : "transitions everything, layout included; name the properties (rule 11)",
+      );
+    }
   }
 }
 

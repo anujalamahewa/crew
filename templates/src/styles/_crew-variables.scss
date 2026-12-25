@@ -117,11 +117,21 @@ $modal-content-border-radius: 16px !default;
 $modal-content-box-shadow-xs: var(--bs-box-shadow-lg) !default;
 $modal-content-box-shadow-sm-up: var(--bs-box-shadow-lg) !default;
 
-// Buttons spring back after a press (the :active scale is in
-// _crew-rules.scss). Bootstrap drops the transition for reduced motion.
+// Buttons, checkboxes and switches spring back after a press (the :active
+// squash and the --motion-* / --ease-* values are in _crew-rules.scss).
+// Bootstrap drops these transitions for reduced motion.
 $btn-transition:
-  color 0.15s ease-in-out,
-  background-color 0.15s ease-in-out,
-  border-color 0.15s ease-in-out,
-  box-shadow 0.15s ease-in-out,
-  transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !default;
+  color var(--motion-fast) ease-in-out,
+  background-color var(--motion-fast) ease-in-out,
+  border-color var(--motion-fast) ease-in-out,
+  box-shadow var(--motion-fast) ease-in-out,
+  transform var(--motion-base) var(--ease-spring) !default;
+$form-check-transition:
+  background-color var(--motion-fast) ease-in-out,
+  border-color var(--motion-fast) ease-in-out,
+  box-shadow var(--motion-fast) ease-in-out,
+  transform var(--motion-base) var(--ease-spring) !default;
+// A switch's knob slides across and settles just past its end.
+$form-switch-transition:
+  background-position var(--motion-base) var(--ease-spring),
+  $form-check-transition !default;
