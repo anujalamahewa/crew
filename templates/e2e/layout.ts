@@ -9,9 +9,13 @@
 // pixels apart that were likely meant to line up, an element sticking out of
 // its parent. They are notes for the screenshots agent, never compared and
 // never failing a test, so it can find them without opening every image.
+// `spacing` is where the title is and the gaps round it and between cards,
+// compared with the other pages' at the end of the run (e2e/spacing.ts), not
+// with this page's last one.
 // Shared baseline from crew's templates: don't edit per project.
 
 import type { Page } from "@playwright/test";
+import { type Spacing, spacingOf } from "./spacing";
 
 /** A box in page coordinates (scroll included), in CSS pixels. */
 export type Box = { x: number; y: number; w: number; h: number };
@@ -24,6 +28,8 @@ export type Layout = {
   data: boolean;
   /** What looks out of line now (alignmentOf); not compared. */
   alignment?: string[];
+  /** To compare across pages; null when no title is shown. */
+  spacing?: Spacing | null;
   /** The outline style the screenshot was taken with (e2e/screenshots.ts). */
   outlines?: number;
 };
@@ -372,7 +378,12 @@ export async function layoutOf(page: Page, data = false): Promise<Layout> {
     },
     { stable: STABLE, list: data ? [] : LIST, limit: LIMIT },
   );
-  return { boxes, data, alignment: await alignmentOf(page) };
+  return {
+    boxes,
+    data,
+    alignment: await alignmentOf(page),
+    spacing: await spacingOf(page),
+  };
 }
 
 /** One box change, as a sentence the screenshots agent can report. */

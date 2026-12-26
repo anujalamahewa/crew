@@ -734,3 +734,65 @@ test("presets: a swipe counts by where it was heading", async () => {
   assert.equal(handoff(9000), 1500);
   assert.equal(handoff(-9000), -1500);
 });
+
+test("spacing: a page is compared with the other pages", async () => {
+  const { compareSpacing } = await import("../templates/e2e/spacing.ts");
+  const at = (screen, top, more = {}) => ({
+    screen,
+    route: `/${screen}`,
+    spacing: {
+      top,
+      centred: false,
+      above: null,
+      below: 24,
+      cards: 16,
+      ...more,
+    },
+  });
+  const site = [at("games", 79), at("players", 79), at("history", 80)];
+  assert.deepEqual(compareSpacing(site), []);
+
+  // The homepage 8px lower than the rest, which every e2e run called unchanged.
+  assert.deepEqual(compareSpacing([at("home", 87), ...site]), [
+    "home (/home): the title is 8px lower than on 3 other pages (87px from the top, not 79px)",
+  ]);
+  assert.deepEqual(compareSpacing([at("home", 87), ...site], ["/home"]), []);
+  // Two pages that disagree are still worth a look.
+  assert.equal(compareSpacing([at("home", 87), at("games", 79)]).length, 1);
+
+  // Under a Back button, a title is compared with the others under one.
+  const back = { above: "a.btn.btn-link" };
+  const inner = [at("player", 131, back), at("game", 131, back)];
+  assert.deepEqual(compareSpacing([...site, ...inner]), []);
+  assert.match(
+    compareSpacing([...site, ...inner, at("round", 139, back)]).join(),
+    /^round .* 8px lower than on 2 other pages with one under a\.btn\.btn-link/,
+  );
+  // A centred title is its own kind, and a page without one is left out.
+  const others = [
+    at("play", 200, { centred: true }),
+    { screen: "map", route: "/map", spacing: null },
+  ];
+  assert.deepEqual(compareSpacing([...site, ...others]), []);
+
+  // One page's many tabs don't outvote the other pages.
+  const tabs = ["a", "b", "c", "d"].map((tab) => ({
+    ...at(`admin-${tab}`, 95),
+    route: "/admin",
+  }));
+  assert.equal(compareSpacing([...site, ...tabs]).length, 4);
+
+  // The gaps, across every page: a leaderboard's cards further apart.
+  assert.deepEqual(
+    compareSpacing([...site, at("leaderboard", 79, { below: 32, cards: 24 })]),
+    [
+      "leaderboard (/leaderboard): the gap under the title is 32px, not 24px as on 3 other pages",
+      "leaderboard (/leaderboard): the gap between cards is 24px, not 16px as on 3 other pages",
+    ],
+  );
+  // A page with no cards has no gap to compare.
+  assert.deepEqual(
+    compareSpacing([...site, at("rules", 79, { cards: null })]),
+    [],
+  );
+});

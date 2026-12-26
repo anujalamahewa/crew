@@ -90,9 +90,10 @@ export const DATA_SCREENS = new Set<string>([]);
 
 /**
  * Pages whose frame is expected to differ from the rest (a home page, a map,
- * a full-screen hero), for the UI audit's cross-page comparison. Routes, by
- * prefix: ["/", "/map"] also covers "/map/place". Leave [] for a site where
- * every page uses the standard frame.
+ * a full-screen hero), for the UI audit's cross-page comparison and the spacing
+ * the e2e run compares (title heights, gaps). Routes, by prefix: ["/", "/map"] also covers
+ * "/map/place". A page listed here isn't compared at all, so leave [] for a
+ * site where every page uses the standard frame.
  */
 export const FRAME_EXCEPTIONS: string[] = [];
 

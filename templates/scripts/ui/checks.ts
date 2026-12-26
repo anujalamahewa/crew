@@ -12,6 +12,12 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ElementHandle, Locator, Page } from "@playwright/test";
+import {
+  compareSpacing,
+  isException,
+  type Spacing,
+  spacingOf,
+} from "../../e2e/spacing";
 
 export type Severity = "blocking" | "should-fix" | "decision" | "note";
 
@@ -64,6 +70,8 @@ export type PageAudit = {
   route: string;
   device: string;
   frame: Frame | null;
+  /** To compare across pages (a page only). */
+  spacing?: Spacing | null;
   issues: Issue[];
 };
 
@@ -450,6 +458,7 @@ export async function auditPage(
     route,
     device,
     frame: result.frame as Frame | null,
+    spacing: within ? null : await spacingOf(page),
     issues: (result.issues as RawIssue[]).map((issue) =>
       Object.assign(issue, { screen }),
     ),
@@ -726,10 +735,6 @@ const mode = (values: number[]) => {
   return best;
 };
 
-const matches = (route: string, exception: string) =>
-  route === exception ||
-  (exception !== "/" && route.startsWith(`${exception.replace(/\/$/, "")}/`));
-
 /**
  * Compares each page's frame with the site's median and reports the pages
  * that don't line up: the class of issue a review of one page can't see
@@ -740,9 +745,7 @@ export function compareFrames(
   exceptions: string[] = [],
 ): { deviations: string[]; frames: PageAudit[] } {
   const frames = audits.filter(
-    (audit) =>
-      audit.frame &&
-      !exceptions.some((exception) => matches(audit.route, exception)),
+    (audit) => audit.frame && !isException(audit.route, exceptions),
   );
   const deviations: string[] = [];
   if (frames.length < 2) return { deviations, frames: audits };
@@ -769,6 +772,17 @@ export function compareFrames(
         );
     }
   }
+
+  // A title at another height, or a gap of another size, than the rest have.
+  deviations.push(
+    ...compareSpacing(
+      frames.map(({ screen, route, spacing }) => ({
+        screen,
+        route,
+        spacing: spacing ?? null,
+      })),
+    ),
+  );
 
   // A missing description line on a page whose peers have one.
   const withSubtitle = frames.filter(
@@ -838,7 +852,7 @@ export function formatReport(
     const frame = audit.frame;
     if (!frame) continue;
     lines.push(
-      `| ${audit.screen} | ${audit.route} | ${frame.mainWidth}px at ${frame.mainLeft} | ${frame.h1FontSize}px | ${frame.subtitleFontSize || "none"} | ${frame.navHeight}px | ${frame.firstSectionTop}px | ${frame.gridColumns}/${frame.gridCards} | ${frame.buttons} (min ${frame.minButtonHeight}px) |`,
+      `| ${audit.screen} | ${audit.route} | ${frame.mainWidth}px at ${frame.mainLeft} | ${frame.h1FontSize}px at ${frame.h1Top} | ${frame.subtitleFontSize || "none"} | ${frame.navHeight}px | ${frame.firstSectionTop}px | ${frame.gridColumns}/${frame.gridCards} | ${frame.buttons} (min ${frame.minButtonHeight}px) |`,
     );
   }
   lines.push("");

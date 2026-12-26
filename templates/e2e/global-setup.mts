@@ -6,14 +6,26 @@
 // it and leaves it running; a site with sign-in stops with an error instead,
 // as that server doesn't know this run's E2E_SECRET.
 // After the run (passed or failed), each device's screenshots are merged into
-// one image, e2e-screenshots-latest/<device>.png (e2e/flow.ts). The UI audit
-// shares this setup but takes no such screenshots, so it gets none.
+// one image, e2e-screenshots-latest/<device>.png (e2e/flow.ts), and the
+// pages' spacing is compared with each other's: a title at another height or a
+// gap of another size is printed and listed in
+// e2e-screenshots-latest/spacing.json (e2e/spacing.ts). The UI audit shares
+// this setup but takes no such screenshots, so it gets neither here.
 // Shared baseline from crew's templates: don't edit per project.
 
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { FullConfig } from "@playwright/test";
 import { buildFlowStrips } from "./flow";
-import { PORT, SERVER, SIGN_IN_AS } from "./project";
+import type { Layout } from "./layout";
+import * as project from "./project";
+import { SCREENS } from "./routes";
 import { answers, startServer, stopServer } from "./server";
+import { compareSpacing, type SpacedScreen } from "./spacing";
+
+const { PORT, SERVER, SIGN_IN_AS } = project;
+const FRAME_EXCEPTIONS: string[] =
+  (project as { FRAME_EXCEPTIONS?: string[] }).FRAME_EXCEPTIONS ?? [];
 
 /** Merges the run's screenshots; a failure is reported, not thrown. */
 async function flowStrips(config: FullConfig, since: number) {
@@ -22,6 +34,51 @@ async function flowStrips(config: FullConfig, since: number) {
   } catch (err) {
     console.warn(`Couldn't merge the screenshots into flow images: ${err}`);
   }
+}
+
+/**
+ * Compares the spacing of the pages this run took, on each device, from the
+ * layouts beside their screenshots. A failure is reported, not thrown.
+ */
+function pageSpacing(config: FullConfig, since: number) {
+  try {
+    const root = config.configFile ? dirname(config.configFile) : process.cwd();
+    const latest = join(root, "e2e-screenshots-latest");
+    const report: Record<string, string[]> = {};
+    for (const { name: device } of config.projects) {
+      const screens = SCREENS.flatMap(({ name, route }): SpacedScreen[] => {
+        const file = join(latest, device, `${name}.layout.json`);
+        // A second's slack for file systems that round modification times.
+        if (!existsSync(file) || statSync(file).mtimeMs < since - 1000)
+          return [];
+        const { spacing } = JSON.parse(readFileSync(file, "utf8")) as Layout;
+        return [{ screen: name, route, spacing: spacing ?? null }];
+      });
+      if (screens.length)
+        report[device] = compareSpacing(screens, FRAME_EXCEPTIONS);
+    }
+    if (!Object.keys(report).length) return;
+    writeFileSync(
+      join(latest, "spacing.json"),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+    const found = Object.entries(report).flatMap(([device, notes]) =>
+      notes.map((note) => `  ${device}: ${note}`),
+    );
+    if (found.length)
+      console.warn(
+        `Pages not spaced like the others (${found.length}):\n${found.join("\n")}`,
+      );
+    else process.stdout.write("Spacing: the same on every page\n");
+  } catch (err) {
+    console.warn(`Couldn't compare the pages' spacing: ${err}`);
+  }
+}
+
+/** What follows every run, passed or failed. */
+async function afterRun(config: FullConfig, since: number) {
+  pageSpacing(config, since);
+  await flowStrips(config, since);
 }
 
 export default async function globalSetup(config: FullConfig) {
@@ -38,7 +95,7 @@ export default async function globalSetup(config: FullConfig) {
       `Using the server already running on ${url}, left running afterwards. ` +
         "If it's npm run dev, the tests check the dev build, not out/.",
     );
-    return () => flowStrips(config, started);
+    return () => afterRun(config, started);
   }
   const server = SERVER ?? { start: startServer, stop: stopServer };
   try {
@@ -49,6 +106,6 @@ export default async function globalSetup(config: FullConfig) {
   }
   return async () => {
     server.stop();
-    await flowStrips(config, started);
+    await afterRun(config, started);
   };
 }
