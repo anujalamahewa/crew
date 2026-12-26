@@ -99,6 +99,9 @@ rg -n "nav-underline|nav-tabs|nav-pills|rounded-pill" src -g "*.tsx"
 rg -n "\bmotion\.(div|span|button|li|ul|section|aside)" src -g "*.tsx"
 # 11 springs, exits and list delays typed in a page instead of presets.ts
 rg -n "stiffness:|delay=\{(i|index) \*|modal-dialog" src -g "*.tsx"
+# 11 a drag judged by hand, or a save that waits for the server to show
+rg -n "velocity\.[xy] *[<>]|offset\.[xy] *[<>]" src -g "*.tsx"
+rg -n "role=\"switch\"|<Switch" src -g "*.tsx"
 # 7 dialogs and sheets: focus handling, Escape, background inert, return focus
 rg -n "role=\"(dialog|alertdialog)\"|aria-modal|showModal|autoFocus|\.focus\(|inert|aria-hidden" src -g "*.tsx"
 # 7 forms: labels, descriptions, errors, input hints

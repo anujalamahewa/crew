@@ -52,3 +52,46 @@ const STAGGER_MAX = 8;
  */
 export const stagger = (index: number, start = 0) =>
   start + Math.min(index, STAGGER_MAX) * 0.04;
+
+/** How far (px) a swipe has to be heading to count. */
+const SWIPE_DISTANCE = 80;
+
+/**
+ * Which way a drag was let go: -1 left, 1 right, 0 to fall back. It goes by
+ * where the finger was heading, not where it stopped: a short flick counts,
+ * and one flicked back at the last moment doesn't. `offset` in px, `velocity`
+ * in px/s (an `onDragEnd`'s `info.offset.x` and `info.velocity.x`).
+ */
+export function swiped(offset: number, velocity: number): -1 | 0 | 1 {
+  const landing = offset + velocity * 0.15;
+  if (Math.abs(landing) < SWIPE_DISTANCE) return 0;
+  return landing < 0 ? -1 : 1;
+}
+
+/** A finger's speed (px/s) for a spring to carry on at, within reason. */
+export const handoff = (velocity: number) =>
+  Math.max(-1500, Math.min(1500, velocity));
+
+/** How far (px) something thrown travels as it fades, and comes in from. */
+export const THROW = 240;
+
+/**
+ * The `exit` of something swiped away: it carries on the way (`swiped`) and
+ * at the speed it was thrown.
+ */
+export const thrown = (way: number, velocity: number) => ({
+  opacity: 0,
+  x: way * THROW,
+  transition: {
+    x: {
+      type: "spring" as const,
+      stiffness: 400,
+      damping: 40,
+      velocity: handoff(velocity),
+      // It has faded by then: don't wait for the last few pixels.
+      restDelta: 20,
+      restSpeed: 200,
+    },
+    opacity: { duration: 0.18, ease: "easeIn" as const },
+  },
+});

@@ -179,12 +179,15 @@ The rendered UI review behind `crew:bootstrap` and `/crew:ui`, separate from the
 
 `_crew-variables.scss` (imported by `globals.scss` after the project's variables, before Bootstrap; every value `!default`) and `_crew-rules.scss` (right after Bootstrap): the shared type scale and tokens, 16px fields, corners, cards, shadows, status colours, soft buttons, `btn-touch`, motion's durations and curves, press and hover feedback, touch-sized switches. The bootstrap skill describes them under "Shared theme"; a project's `.claude/theme.md` lists only what differs.
 
-### Motion: [`presets.ts`](templates/src/components/motion/presets.ts) and [`popup-panel/`](templates/src/components/popup-panel/)
+### Motion: [`presets.ts`](templates/src/components/motion/presets.ts), [`popup-panel/`](templates/src/components/popup-panel/), [`swipe/`](templates/src/components/swipe/), [`count-up/`](templates/src/components/count-up/) and [`morph/`](templates/src/components/morph/)
 
-The movement every site shares, described in the bootstrap skill's rule 11; CSS has the same in `_crew-rules.scss` (`--motion-*`, `--ease-*`). Both files are kept in step where a project has them, never added on their own.
+The movement every site shares, described in the bootstrap skill's rule 11; CSS has the same in `_crew-rules.scss` (`--motion-*`, `--ease-*`). Copy only the ones the project uses; each is kept in step where a project has it, never added on its own.
 
-- `src/components/motion/presets.ts`: `spring`, `bouncy`, `leave` (exits), `menuMotion` (dropdown menus) and `stagger(index)`. A project's own presets go in `motion.tsx` beside it. Add `src/components/motion/presets.ts` to knip's `entry`, so the ones a project doesn't use aren't reported.
+- `src/components/motion/presets.ts`: `spring`, `bouncy`, `leave` (exits), `menuMotion` (dropdown menus), `stagger(index)`, and `swiped()` and `thrown()` for a drag let go. A project's own presets go in `motion.tsx` beside it. Add `src/components/motion/presets.ts` to knip's `entry`, so the ones a project doesn't use aren't reported.
 - `src/components/popup-panel/popup-panel.tsx`: `<PopupPanel className="modal-dialog modal-dialog-centered">`, the moving part of a sheet or dialog, inside a `.modal` in an `<AnimatePresence>`. It grows out of the tap that opened it, and taps reach the page as soon as it starts to close. Focus, Escape and the backdrop stay in the project's own dialog. Needs `presets.ts`.
+- `src/components/swipe/`: `<Swipe view={photo.id} position={index} onPrevious={…} onNext={…}>`, one of a row of views, stepped by a swipe that carries on at the finger's speed. The page keeps its own buttons and arrow keys, which slide the same way. Needs `presets.ts`.
+- `src/components/count-up/count-up.tsx`: `<CountUp value={n} format={formatMoney} />`, a number that rolls to its new value once it's on screen; `suffix="+"` for "5,000+"; `initial={false}` starts at the value and only rolls when it changes.
+- `src/components/morph/morph.tsx`: `<Morph name="player-3">` round the same thing on two pages, which glides between them (React's `<ViewTransition>`; its CSS is in `_crew-rules.scss`).
 
 ### Page header: [`templates/src/components/page-header/`](templates/src/components/page-header/)
 

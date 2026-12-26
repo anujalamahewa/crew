@@ -81,9 +81,12 @@ Numbered so reviews can cite them.
     | What | Where |
     | ---- | ----- |
     | CSS durations and curves | `--motion-press` 80ms, `--motion-fast` 150ms, `--motion-base` 300ms, `--motion-slow` 450ms; `--ease-out`, `--ease-in-out`, `--ease-spring` (`_crew-rules.scss`; `check-repo.mjs` rejects a raw `cubic-bezier()` and `transition: all` in a module) |
-    | Motion's springs and exits | `spring` (moving), `bouncy` (arriving), `leave` (exits), `menuMotion` (menus), `stagger(index)` in `src/components/motion/presets.ts`, crew's shared file |
+    | Motion's springs and exits | `spring` (moving), `bouncy` (arriving), `leave` (exits), `menuMotion` (menus), `stagger(index)`, `swiped()` and `thrown()` (a drag let go) in `src/components/motion/presets.ts`, crew's shared file |
     | Popups | `<PopupPanel>` (`src/components/popup-panel/`, crew's shared file): the `.modal-dialog` of every sheet and dialog |
-    | The project's own | `src/components/motion/motion.tsx`: a reveal, a pressable wrapper, a count-up. Add a preset there the first time a page needs one |
+    | Swiping between views | `<Swipe>` (`src/components/swipe/`, crew's shared file): photos, months, anything with a previous and a next |
+    | Changing numbers | `<CountUp>` (`src/components/count-up/`, crew's shared file) |
+    | The same thing on two pages | `<Morph>` (`src/components/morph/`, crew's shared file) |
+    | The project's own | `src/components/motion/motion.tsx`: a reveal, a pressable wrapper. Add a preset there the first time a page needs one |
     | Page and tab changes | View Transitions (the browser's), not Motion, with their CSS in `globals.scss`. The navbar stays still |
 
     **The principles**, and what each means here:
@@ -103,7 +106,28 @@ Numbered so reviews can cite them.
     13. **Rubber banding.** Something dragged past its end stretches and comes back (`dragElastic`); scrolling past a popup's end never moves the page behind (`overscroll-behavior: contain`, in crew's rules). Small, and one bounce at most.
     14. **Interruptible.** A tap is never blocked by an animation: springs turn round midway, a leaving popup and a page change let taps through, and no handler waits for an animation to end.
     15. **Frequency.** The more often it happens, the less it moves. Tabs, filters, typing and paging: a press and a short slide. Keyboard actions: at once. Entrances of 16-32px with a spring are for a page's first content; celebrations are rare.
-    16. **Doherty threshold.** Something answers within 100ms, the result within 400ms: the press at once, then a busy label ("Saving…"), a skeleton or the top progress bar. Show the change before the server confirms it when it can be undone.
+    16. **Doherty threshold.** Something answers within 100ms, the result within 400ms: the press at once, then a busy label ("Saving…"), a skeleton or the top progress bar. Show the change before the server confirms it when it can be undone (21).
+    17. **Momentum.** A swipe is judged by where it was heading, not where the finger stopped: `swiped(offset, velocity)`, never a distance or a speed typed in a page. A short flick counts; one flicked back at the last moment doesn't.
+    18. **Velocity handoff.** What was dragged carries on at the finger's speed: `<Swipe>` between views, `exit={thrown(way, velocity)}` for something swiped away. Never a fixed-duration tween after a drag, which stops dead and starts again.
+    19. **Shared element.** The same thing on both pages glides from one to the other instead of vanishing and reappearing: `<Morph name="player-3">` round it on each, the name unique on a page. One per page change, only where the new page shows it at once (built in, or from data already loaded), and not where the whole page already slides.
+    20. **Value change.** A number that changes rolls to its new value, so the change is seen: `<CountUp value={n}>`. From 0 only for a page's headline figures; `initial={false}` in tables and anything seen often. Not for a clock, a countdown or a number being typed.
+    21. **Optimistic UI.** A switch, a tick or a choice shows at once and goes back, with the reason, if the save fails. Use React's `useOptimistic`, which goes back by itself:
+
+        ```tsx
+        const [shown, show] = useOptimistic(saved);
+        const [saving, start] = useTransition();
+        const change = (next: boolean) =>
+          start(async () => {
+            show(next);
+            try {
+              onSaved(await save(next));
+            } catch (err) {
+              setError(errorText(err));
+            }
+          });
+        ```
+
+        While it saves, ignore another tap on the same control rather than disabling it, which drops the keyboard's focus. Not for what can't be taken back or what the server works out: a delete, an email, a payment, a number it assigns.
 
     **Ambient loops** are welcome as decoration (a glow that breathes, an arc round an icon, the snow): slow (3s or more a cycle), small or in the background, never on text or a control being used, never the only sign of anything, never moving the layout, and off under `prefers-reduced-motion`. A large or distracting one also needs a way to stop it.
 

@@ -714,3 +714,23 @@ export function SiteFooter() {
       `missing: ${expected}\n${bad.output}`,
     );
 });
+
+test("presets: a swipe counts by where it was heading", async () => {
+  const { handoff, swiped, thrown } =
+    await import("../templates/src/components/motion/presets.ts");
+  // Dragged far enough, either way.
+  assert.equal(swiped(90, 0), 1);
+  assert.equal(swiped(-90, 0), -1);
+  // Not far, and not moving.
+  assert.equal(swiped(60, 0), 0);
+  // A short, fast flick.
+  assert.equal(swiped(20, 600), 1);
+  assert.equal(swiped(-20, -600), -1);
+  // Dragged far, then flicked back.
+  assert.equal(swiped(120, -600), 0);
+  // It leaves the way it was thrown, at a speed that's held in.
+  assert.ok(thrown(-1, -900).x < 0);
+  assert.equal(thrown(-1, -900).transition.x.velocity, -900);
+  assert.equal(handoff(9000), 1500);
+  assert.equal(handoff(-9000), -1500);
+});

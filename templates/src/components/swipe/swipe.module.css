@@ -1,0 +1,17 @@
+/* The view follows a sideways swipe or mouse drag (Motion), while the page
+   still scrolls up and down under a finger. The leaving view is laid over the
+   arriving one, clipped so the page never widens.
+   Shared baseline from crew's templates: don't edit per project. */
+.swipe {
+  position: relative;
+  overflow-x: clip;
+}
+
+.view {
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.view:active {
+  cursor: grabbing;
+}

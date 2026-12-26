@@ -49,6 +49,7 @@ Shared components in `src/components/` to reuse before writing markup (rule 2), 
 - `<SiteFooter>` (`src/components/site-footer/`, crew's starter): centred; the name and year and the credit, one line on iPad and desktop, one line each on phones
 - `<Sheet>`: dialogs, centred on every device (never a bottom sheet), title left and close (X) right
 - `<PopupPanel>` (`src/components/popup-panel/`, crew's shared file): the moving part of `<Sheet>` and every dialog; grows from the tap
+- `<Swipe>`, `<CountUp>`, `<Morph>` (`src/components/swipe/`, `count-up/`, `morph/`, crew's shared files): <the ones this project uses, and where>
 - `<ConfirmDialog>`: "Are you sure?"
 - `<Tabs>`: between sub-pages
 - `<EmptyState>`, `<LoadError>`, `<Skeleton>`: list states

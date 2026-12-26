@@ -7,7 +7,9 @@
 //    scripts/preview/, scripts/ui/, src/styles/, src/lib/sign-in/,
 //    src/lib/server/http.ts, src/lib/use-json.ts, src/components/snow/,
 //    src/components/snowman/, src/components/sign-in-card/,
-//    src/components/popup-panel/, src/components/motion/presets.ts, this hook):
+//    src/components/popup-panel/, src/components/swipe/,
+//    src/components/count-up/, src/components/morph/,
+//    src/components/motion/presets.ts, this hook):
 //    any that differ from the installed plugin's copy, or are missing from a
 //    group the project uses, are listed for the user and Claude. A file the
 //    project keeps its own version of on purpose is listed under "own" in
