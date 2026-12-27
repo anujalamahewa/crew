@@ -10,7 +10,6 @@ const year = new Date().getFullYear();
 
 export function SiteFooter() {
   return (
-    // site-footer: <Snow> piles December snow on its bottom edge (layout.tsx).
     <footer
       id="site-footer"
       className={`bg-body border-top pt-3 text-center text-body-secondary ${styles.footer}`}

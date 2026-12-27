@@ -538,9 +538,7 @@ for (const file of files.filter((f) => /\.(module\.css|tsx?|jsx?)$/.test(f))) {
   if (
     !file.startsWith("src/") ||
     file.startsWith("src/styles/") ||
-    file === "src/app/globals.scss" ||
-    file.startsWith("src/components/snow/") ||
-    file.startsWith("src/components/snowman/")
+    file === "src/app/globals.scss"
   )
     continue;
   const text = readFileSync(join(root, file), "utf8");
@@ -592,7 +590,6 @@ for (const file of files.filter((f) => /\.(module\.css|css|scss)$/.test(f))) {
 // alike. A project without that file has its own.
 if (files.includes("src/styles/_crew-rules.scss")) {
   for (const file of modules) {
-    if (/^src\/components\/(?:snow|snowman)\//.test(file)) continue;
     const text = readFileSync(join(root, file), "utf8");
     for (const match of text.matchAll(
       /\bcubic-bezier\(|\btransition(?:-property)?\s*:\s*all\b/g,

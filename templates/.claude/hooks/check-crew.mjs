@@ -5,8 +5,8 @@
 // 2. Checks the files copied from crew's templates (e2e/, playwright.config.ts,
 //    playwright.ui.config.ts, scripts/db/, scripts/repo/, scripts/seo/,
 //    scripts/preview/, scripts/ui/, src/styles/, src/lib/sign-in/,
-//    src/lib/server/http.ts, src/lib/use-json.ts, src/components/snow/,
-//    src/components/snowman/, src/components/sign-in-card/,
+//    src/lib/server/http.ts, src/lib/use-json.ts,
+//    src/components/sign-in-card/,
 //    src/components/popup-panel/, src/components/swipe/,
 //    src/components/count-up/, src/components/morph/,
 //    src/components/motion/presets.ts, this hook):
@@ -72,8 +72,6 @@ const GROUPS = [
   ["scripts/repo/"],
   ["src/styles/"],
   ["src/lib/sign-in/"],
-  ["src/components/snow/"],
-  ["src/components/snowman/"],
   ["src/components/sign-in-card/"],
 ];
 

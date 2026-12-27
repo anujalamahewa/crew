@@ -1,6 +1,4 @@
-/* Caption size (12px), and room under the text for the snow pile (<Snow>'s
-   meltAt, 28px by default) and the iPhone's home bar. With <Snowman>, give
-   phones about 5rem so the text clears him. */
+/* Caption size (12px), and room under the text for the iPhone's home bar. */
 .footer {
   padding-bottom: max(2rem, env(safe-area-inset-bottom));
   font-size: var(--font-size-caption);

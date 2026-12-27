@@ -48,7 +48,7 @@ Shared rules for the static Next.js sites in this workspace. Performance is a bu
 - Keep the critical CSS small; Bootstrap from Sass is the base, a component's extra CSS is a module next to it. A page that loads every Bootstrap component's CSS for one card is a candidate for trimming, if the build supports it.
 - Avoid layout thrash: read then write, batch DOM changes, don't animate `width`/`height`/`top`; use transform/opacity.
 - A fixed header/footer must not cover the focused control (accessibility) or add a scroll listener per frame. Use CSS sticky and `IntersectionObserver`.
-- A canvas (the snow) is `aria-hidden`, sized to `devicePixelRatio` capped at 2, and stopped when off-screen/reduced motion.
+- A decorative canvas is `aria-hidden`, sized to `devicePixelRatio` capped at 2, and stopped when off-screen/reduced motion.
 - Avoid a full-page re-render on every keystroke; debounce a search, keep a list's rows stable, use `useTransition` for a heavy filter.
 
 ## Network and data
