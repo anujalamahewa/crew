@@ -47,8 +47,8 @@ Shared components in `src/components/` to reuse before writing markup (rule 2), 
 
 - `<PageHeader>` (`src/components/page-header/`, crew's starter): the one `<h1>`, the description line, an optional action and a slot for tabs; every normal page uses it on the full `.container` width
 - `<SiteFooter>` (`src/components/site-footer/`, crew's starter): centred; the name and year and the credit, one line on iPad and desktop, one line each on phones
-- `<Sheet>`: dialogs, centred on every device (never a bottom sheet), title left and close (X) right
-- `<PopupPanel>` (`src/components/popup-panel/`, crew's shared file): the moving part of `<Sheet>` and every dialog; grows from the tap
+- `<Sheet>` + `<SheetFooter>` (`src/components/sheet/`, crew's shared files): dialogs, centred on every device (never a bottom sheet), title left and close (X) right; Back closes them
+- `<PopupPanel onClose={…}>` (`src/components/popup-panel/`, crew's shared file): the moving part of `<Sheet>` and every dialog; grows from the tap, closes on Back, and keeps the page behind inert
 - `<Swipe>`, `<CountUp>`, `<Morph>` (`src/components/swipe/`, `count-up/`, `morph/`, crew's shared files): <the ones this project uses, and where>
 - `<ConfirmDialog>`: "Are you sure?"
 - `<Tabs>`: between sub-pages

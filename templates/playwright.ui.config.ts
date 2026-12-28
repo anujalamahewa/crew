@@ -3,7 +3,11 @@
 // e2e-ui/<device>/ instead of the e2e screenshots. Run it after a build:
 //
 //   npm run ui:audit
-//   npm run ui:audit -- --project=mobile
+//   npm run ui:audit -- --project=mobile --project=mobile-dark
+//
+// Beside the project's own devices it has `mobile-dark`, the phone in dark
+// mode, so contrast is measured in both. A site that is only ever dark
+// (data-bs-theme="dark" in its layout) has no need of it: every device is.
 //
 // It is not part of `npm run e2e` or the gate: it needs a build, a browser
 // and (for signed-in pages) a local database copy. crew:bootstrap runs it
@@ -12,12 +16,23 @@
 // e2e/project.ts.
 
 import { randomUUID } from "node:crypto";
-import { defineConfig } from "@playwright/test";
+import { existsSync, readFileSync } from "node:fs";
+import { defineConfig, type Project } from "@playwright/test";
+import { PHONE } from "./e2e/devices";
 import { DEVICES, PORT } from "./e2e/project";
 
 // The same secret for the server (e2e/global-setup.mts) and the audit's
 // signed-in session cookie.
 process.env.E2E_SECRET ??= `ui-${randomUUID()}`;
+
+const LAYOUT = "src/app/layout.tsx";
+const alwaysDark =
+  existsSync(LAYOUT) &&
+  readFileSync(LAYOUT, "utf8").includes('data-bs-theme="dark"');
+const DARK: Project[] =
+  alwaysDark || DEVICES.some((device) => device.name === "mobile-dark")
+    ? []
+    : [{ name: "mobile-dark", use: { ...PHONE, colorScheme: "dark" } }];
 
 export default defineConfig({
   testDir: "scripts/ui",
@@ -35,5 +50,5 @@ export default defineConfig({
     serviceWorkers: "block",
     timezoneId: "Asia/Colombo",
   },
-  projects: DEVICES,
+  projects: [...DEVICES, ...DARK],
 });

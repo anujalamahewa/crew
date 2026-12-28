@@ -387,8 +387,12 @@ test("check-crew syncs shared files, keeps starters, and reports drift", (t) => 
   template("scripts", "repo", "check-repo.mjs");
   template("scripts", "preview", "shot.mjs");
   template("src", "components", "page-header", "page-header.tsx");
+  template("src", "components", "popup-panel", "popup-panel.tsx");
+  template("src", "components", "popup-panel", "popup-stack.ts");
+  template("src", "components", "sheet", "sheet.tsx");
 
   write(project, "playwright.config.ts", "// mine\n");
+  write(project, "src/components/popup-panel/popup-panel.tsx", "// old\n");
   write(project, "scripts/repo/check-repo.mjs", "// old\n");
   write(project, "src/components/page-header/page-header.tsx", "// mine\n");
   write(
@@ -419,6 +423,10 @@ test("check-crew syncs shared files, keeps starters, and reports drift", (t) => 
     /Repo hygiene checks/,
   );
   assert.equal(existsSync(join(project, "scripts/preview/shot.mjs")), true);
+  // A project with the popup panel gets the file it now needs, but not <Sheet>.
+  const has = (file) => existsSync(join(project, "src/components", file));
+  assert.equal(has("popup-panel/popup-stack.ts"), true);
+  assert.equal(has("sheet/sheet.tsx"), false);
   assert.equal(
     readFileSync(
       join(project, "src/components/page-header/page-header.tsx"),

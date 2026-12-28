@@ -82,7 +82,7 @@ Numbered so reviews can cite them.
     | ---- | ----- |
     | CSS durations and curves | `--motion-press` 80ms, `--motion-fast` 150ms, `--motion-base` 300ms, `--motion-slow` 450ms; `--ease-out`, `--ease-in-out`, `--ease-spring` (`_crew-rules.scss`; `check-repo.mjs` rejects a raw `cubic-bezier()` and `transition: all` in a module) |
     | Motion's springs and exits | `spring` (moving), `bouncy` (arriving), `leave` (exits), `menuMotion` (menus), `stagger(index)`, `swiped()` and `thrown()` (a drag let go) in `src/components/motion/presets.ts`, crew's shared file |
-    | Popups | `<PopupPanel>` (`src/components/popup-panel/`, crew's shared file): the `.modal-dialog` of every sheet and dialog |
+    | Popups | `<Sheet>` with `<SheetFooter>` (`src/components/sheet/`, crew's shared files) for a form or details; `<PopupPanel onClose={…}>` (`src/components/popup-panel/`, crew's shared file) is the `.modal-dialog` inside it and of any other dialog |
     | Swiping between views | `<Swipe>` (`src/components/swipe/`, crew's shared file): photos, months, anything with a previous and a next |
     | Changing numbers | `<CountUp>` (`src/components/count-up/`, crew's shared file) |
     | The same thing on two pages | `<Morph>` (`src/components/morph/`, crew's shared file) |
@@ -133,16 +133,27 @@ Numbered so reviews can cite them.
 
     **Technical rules.** Use `m.*` from `motion/react`, never `motion.*` (strict `LazyMotion` throws). Anything given a `view-transition-name` becomes its own stacking layer: check its `z-index` against menus and sticky toolbars. Reduced motion: `MotionConfig reducedMotion="user"` drops Motion's transforms; anything else (a `width`) checks `useReducedMotion()` itself, View Transition slides fall back to fades, and any CSS transition or transform needs its own `prefers-reduced-motion` rule.
 
+12. **On a phone, behave like an app.** Most visits are on an iPhone, often one-handed and sometimes on a weak signal.
+
+    - **Back closes the popup, not the page.** Give `<PopupPanel>` the popup's `onClose` (`<Sheet>` does): Back, or a swipe from the screen's edge, then closes the popup on top, and the page behind is `inert`. Never call `history.back()` when a popup closes: it races a save that opens another page.
+    - **The keyboard's Enter key says what it does.** `enterKeyHint`: `search` in a search box, `next` when Enter moves to the next field, `send` for a message, `go` to open something, `done` to finish. `<Sheet>` sets `done` on one-line boxes where Enter presses its main action. This goes with the right `type`, `inputMode` and `autoComplete`.
+    - **Screen height is `dvh` or `svh`, not `vh`.** Safari's `100vh` is the height without its toolbar, so the bottom is hidden while the toolbar shows. Use `dvh` for a popup, a photo or a map that must fit what's visible, and `svh` for a first screen that mustn't resize as the toolbar goes. `vh` is only a fallback line above one of them, or for something that may run off the screen (`min-vh-100` on the body).
+    - **Share with the phone's own sheet.** Where someone would send a page or a photo to a friend, a Share button calls `navigator.share({ title, url })`, from the tap itself. Where it's missing (many desktops), the same button copies the link and says so. `navigator.canShare({ files })` comes before sharing a file. Closing the sheet rejects with `AbortError`: that's not a problem to report.
+    - **Weak signal.** A failed save never loses what was typed: the popup stays open, says what happened, and the same button tries again. Close it only once the server has answered. Loaded data stays on screen when a refresh fails (`useJson` does this). Every request ends: a timeout, then an error with "Try again", never a spinner for good. Don't trust `navigator.onLine` (true on Wi-Fi with no internet); let the request decide. A retried save mustn't add a second row (the `crew:api` agent's idempotency rules).
+    - **On the home screen.** `src/app/apple-icon.png`: 180 × 180, no transparency, the background filling the square (iOS rounds the corners itself; transparent parts turn black), with a short name in `metadata.appleWebApp.title`. A manifest only where the site is meant to be installed.
+
 ## Check the rendered page
 
 Source alone can't show a clipped label, a 2.8:1 pair in dark mode, a card grid that loses a column, or a page 720px wide while every other page is 1232px. The project's UI audit renders the built `out/` in real browsers and measures it:
 
 ```bash
-npm run ui:audit -- --project=mobile --project=desktop
+npm run ui:audit -- --project=mobile --project=mobile-dark --project=desktop
 UI_ROUTES=/offers npm run ui:audit   # one route (PowerShell: $env:UI_ROUTES="/offers"; ...)
 ```
 
 It writes `e2e-ui/<device>/report.md` and `report.json`, annotated screenshots (each finding outlined and numbered), and a frame table: content width and margins, h1 size and position, description line, nav height, first-section top, grid columns, buttons and the smallest tap target. It also reports the pages that don't line up with the site's median. `FRAME_EXCEPTIONS` in `e2e/project.ts` is for a page with its own layout (a home page, a map, a hero), not for drift.
+
+`mobile-dark` is the phone in dark mode, added by `playwright.ui.config.ts` on every site that isn't always dark (there, every device already is). Contrast is measured in the mode the device is in, so run both.
 
 Use it as evidence, not as a gate:
 
@@ -171,6 +182,7 @@ Use this with rule 7. It is the minimum for every page, popup and form; the full
 - **Start from the job.** Who uses the page and for what, the one thing to see first (on a bill: the total and whether it's paid), and the main action. Screenshots show content and problems, not a style to copy.
 - **Hierarchy and restraint.** One focal point per card or section; everything else smaller and quieter. Borders, dividers, badges and icons must carry information. No card inside a card, and no tinted panels in cards: group with spacing, small labels and thin dividers. Plain facts are text, not badges. Before finishing, remove one accessory.
 - **States.** Every list has empty, loading (skeleton first, then a `progress` bar on reloads) and error states. Empty states say what to do next. Errors say what happened without apologising, and keep cached data on screen. Things that don't need attention step back (dashed, transparent).
+- **Walk the task.** A page can look right and still be slow to use. For the main thing people come to do (add a bill, find an offer), go through it on a phone from the page they'd start on, and count: taps, fields typed, screens and popups, and waits. Then ask of each step whether it can go: a value the site already knows (today, the last one used, the only choice) is filled in; a list of up to about five is chips or a segmented control, not typing or a dropdown; the thing just added is on screen after saving, with a way to fix it. A **dead end** (an error with no next step, an empty page with no action, a popup that closes and leaves you wondering) is worse than an extra tap. The commonest task should be the shortest.
 - **Avoid generic patterns:** a small label above every heading, ALL-CAPS labels, long `A · B · C` meta strings (write a phrase: "Paid by Sam on 27 Jan"), arrows appended to button text, identical cards for things that aren't a list, gradient washes, jargon the user didn't choose.
 - **Writing.** Plain words, the user's names for things, sentence case, active verbs ("Edit bill"). Popups: the title says what it does ("Add person", "Edit Sam Perera": the thing's name when it has one, else "Edit payment"), and the main button is just "Add" or "Save" ("Add anyway" after a warning), since the title already names the thing. Tests find buttons by these names (`getByRole`), so no `data-testid`. The same action keeps its name in its toast. Each line does one job.
 

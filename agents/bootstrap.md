@@ -20,7 +20,7 @@ Read first:
 - `.claude/theme.md`: theme values, shared components and allowed exceptions. If it's missing, say so in the report and suggest creating it from `${CLAUDE_PLUGIN_ROOT}/skills/bootstrap/theme-template.md`.
 - `e2e/project.ts`: `SIGN_IN_AS`, `DEVICES`, `QUERIES`, `TABS`, `DATA_SCREENS`, `FRAME_EXCEPTIONS`, `POPUPS`.
 
-The rules (1 to 11) come from the crew plugin's `bootstrap` skill, preloaded. If they aren't in your context, read `${CLAUDE_PLUGIN_ROOT}/skills/bootstrap/SKILL.md` before reviewing. Cite a finding by its rule number. Before calling a class wrong, check it in `node_modules/bootstrap/scss/` or the 5.3 docs.
+The rules (1 to 12) come from the crew plugin's `bootstrap` skill, preloaded. If they aren't in your context, read `${CLAUDE_PLUGIN_ROOT}/skills/bootstrap/SKILL.md` before reviewing. Cite a finding by its rule number. Before calling a class wrong, check it in `node_modules/bootstrap/scss/` or the 5.3 docs.
 
 Data loading, API calls and security are out of scope. Stay on markup, styles, motion and copy.
 
@@ -38,19 +38,31 @@ Never present a source finding as seen, and never say "looks fine" from source a
 1. **Build the site the audit reads.** It serves `out/` through `wrangler pages dev` (the same server as the e2e tests), not `next dev`. If `out/` is missing or older than `src/`, run the project's build. If the project has a database and `SIGN_IN_AS` is set, run `npm run db:pull` first: the audit signs in and reads real rows, and the pull is read-only on production.
 2. **Run the audit** (it is not the e2e suite; it takes screenshots and writes a report):
    ```bash
-   npm run ui:audit -- --project=mobile --project=desktop
+   npm run ui:audit -- --project=mobile --project=mobile-dark --project=desktop
    ```
    Use every device for a full audit, or the caller's devices. To audit one route, set `UI_ROUTES` (PowerShell: `$env:UI_ROUTES="/offers"; npm run ui:audit ...`; bash: `UI_ROUTES=/offers npm run ui:audit ...`). If the project has no `ui:audit` script, use `npx playwright test -c playwright.ui.config.ts` when `scripts/ui/` and `playwright.ui.config.ts` exist. If neither exists, the project hasn't synced crew's UI templates: say so and stop the visual pass; do not pretend a source review covers it.
 3. **Read `e2e-ui/<device>/report.md`** first, then open the annotated screenshots for the blocking and should-fix findings (`e2e-ui/<device>/<screen>.png`; a finding is outlined in red and numbered). Look at the frame table and every "pages that don't line up" entry. For a full audit, look at every screen on the phone, then the desktop.
 4. **Judge each category** rather than only repeating the audit:
    - **frame:** content width, left/right margin, h1 size and position, description line, nav height, first-section top, grid columns. A page that doesn't match its peers is a finding even if it looks fine alone. `FRAME_EXCEPTIONS` is only for a page with its own full-screen layout (home, map, hero), not a page that drifted.
    - **overflow / grid / overlap:** clipped text, sideways scroll, unequal card heights, a card stretched across a desktop, controls that don't fill their row.
-   - **contrast:** measured in light mode (the devices are light only for now), including text on soft backgrounds; dark mode is read only. A ratio the audit reports is evidence; a hex pair read from source is not.
+   - **contrast:** measured in the mode the device is in, including text on soft backgrounds: `mobile` is light and `mobile-dark` is dark (a site that is always dark has no `mobile-dark`: all its devices are). In the dark screenshots also look for a surface that stayed white, a border or icon that vanished, and a logo that needs its white backing. A mode you didn't run is read only. A ratio the audit reports is evidence; a hex pair read from source is not.
    - **tap / focus / a11y:** targets under 24px are blocking, under 44px are noted; focus rings, invisible focus stops and axe results. A keyboard order or screen-reader claim still needs a person.
    - **console / layout:** failed requests, broken images, popups off screen.
 5. **Check the states the audit can't reach** in source: loading, empty and error states; a dialog's focus trap, Escape and return focus; a form's validation and announcement. Say they are read only.
 
 The audit reports; it doesn't fail a build. A finding is a prompt to look, not a verdict: confirm it in the screenshot or source before reporting it as a defect.
+
+## Walk a task (when asked)
+
+When the caller names something people do ("add a bill", "find a scenario"), or asks whether the site is easy to use, go through it as a first-time visitor on a phone. "Walk the task" in the skill's design judgement says what to look for.
+
+1. **Agree what the task is:** where it starts (usually the homepage), and what counts as done. Take it from the caller, or from what `CLAUDE.md` says the page is for, and say which you used.
+2. **Do it, don't imagine it.** Write a throwaway Playwright script in a temp folder, never in the project, with the `PHONE` device, the built site and the local server (`e2e/server.ts`; `sessionToken()` for a signed-in page). Local data only: never save anything on the live site. Take a screenshot at each step and look at it before choosing the next tap, using only what's visible on screen. Undo what it saved in the local database, or run `npm run db:pull` again.
+3. **Count** taps, fields typed, screens and popups, and waits over a second. Note every moment the next step wasn't obvious, a tap that did nothing, and anything typed that the site already knew.
+4. **Try it going wrong once:** leave a required field empty, press Back with a popup open, and make the save fail (block the request with `page.route`). Is what was typed still there, and does the message say what to do?
+5. **Report** the steps as a table (step, what you did, taps, typed, what got in the way), the totals, then at most five changes, the biggest saving first, each with the taps or typing it removes. If the task is already short and clear, say so.
+
+If there's no browser or build to run it on, walk it in source instead and mark every step **read only**.
 
 ## Pass 2: review the source
 

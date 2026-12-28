@@ -4,8 +4,9 @@
 // <AnimatePresence>. Opened by a tap or click, it grows out of that spot (a
 // card, a row, a button), along a slight curve; opened any other way, it
 // rises. Closing, it drops away, and taps go straight to the page behind
-// (data-leaving, _crew-rules.scss). Focus, Escape and the backdrop are the
-// popup's own (the project's sheet or confirm dialog).
+// (data-leaving, _crew-rules.scss). With `onClose`, Back closes it and the
+// page behind is inert while it's open (popup-stack.ts). Focus, Escape and
+// the backdrop are the popup's own (<Sheet>, or the project's dialog).
 // Shared baseline from crew's templates: don't edit per project.
 
 import {
@@ -15,8 +16,16 @@ import {
   useReducedMotion,
   type HTMLMotionProps,
 } from "motion/react";
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { bouncy, leave } from "../motion/presets";
+import { openPopup } from "./popup-stack";
 
 /**
  * Where the last tap or click landed, and when. A finger that moved (a
@@ -66,15 +75,27 @@ type PopupPanelProps = Omit<
   "ref" | "initial" | "animate" | "exit" | "transition"
 > & {
   ref?: RefObject<HTMLDivElement | null> | undefined;
+  /** Closes the popup. Pass it, so Back closes the popup and not the page. */
+  onClose?: (() => void) | undefined;
 };
 
-export function PopupPanel({ ref, ...props }: PopupPanelProps) {
+export function PopupPanel({ ref, onClose, ...props }: PopupPanelProps) {
   const own = useRef<HTMLDivElement>(null);
   const panelRef = ref ?? own;
   const present = useIsPresent();
   const reduce = useReducedMotion();
   // Read once, when it opens.
   const [from] = useState(() => (reduce ? null : openingTap()));
+
+  // Until it starts to close, not until it's gone: a popup on its way out
+  // doesn't hold the page.
+  const close = useEffectEvent(() => onClose?.());
+  const holds = present && onClose !== undefined;
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!holds || !panel) return;
+    return openPopup(panel, () => close());
+  }, [holds, panelRef]);
 
   // Start small, centred on the tap, and spring into place. Sideways settles
   // before up and down, which bends the path into an arc.

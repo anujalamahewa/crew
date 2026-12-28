@@ -7,7 +7,8 @@
 //    scripts/preview/, scripts/ui/, src/styles/, src/lib/sign-in/,
 //    src/lib/server/http.ts, src/lib/use-json.ts,
 //    src/components/sign-in-card/,
-//    src/components/popup-panel/, src/components/swipe/,
+//    src/components/popup-panel/, src/components/sheet/,
+//    src/components/swipe/,
 //    src/components/count-up/, src/components/morph/,
 //    src/components/motion/presets.ts, this hook):
 //    any that differ from the installed plugin's copy, or are missing from a
@@ -73,6 +74,8 @@ const GROUPS = [
   ["src/styles/"],
   ["src/lib/sign-in/"],
   ["src/components/sign-in-card/"],
+  ["src/components/popup-panel/"],
+  ["src/components/sheet/"],
 ];
 
 const norm = (p) => resolve(p).replace(/[\\/]+$/, "");

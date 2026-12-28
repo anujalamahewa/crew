@@ -1,16 +1,18 @@
 ---
-description: Audits the UI of one route (or the whole site) with rendered evidence - annotated screenshots, DOM metrics, contrast, focus and the cross-page frame - then reports what is wrong and fixes it when asked.
-argument-hint: [route, e.g. /offers]
+description: Audits the UI of one route (or the whole site) with rendered evidence - annotated screenshots, DOM metrics, contrast, focus and the cross-page frame - or walks through a task on a phone and counts the taps, then reports what is wrong and fixes it when asked.
+argument-hint: [route, e.g. /offers, or a task, e.g. walk add a bill]
 allowed-tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write, Agent
 ---
 
 Run the rendered UI review for `$ARGUMENTS` (the whole site when it's empty), using the `crew:bootstrap` agent. A source read is not a UI review.
 
+**A task instead of a route** (it starts with `walk`, or describes something to do): build as in step 1, then have the agent follow its "Walk a task" section instead of steps 2 to 5, and report its steps table, totals and changes. Step 6 still applies.
+
 1. **Build what the audit reads.** The audit serves `out/` through `wrangler pages dev`, not `next dev`. If `out/` is missing or older than `src/`, run the project's build. If the project has a database and `e2e/project.ts` sets `SIGN_IN_AS`, run `npm run db:pull` first so signed-in pages render real data.
 2. **Run the audit** for the devices that matter (the changed route only, when one was given):
 
    ```bash
-   npm run ui:audit -- --project=mobile --project=desktop
+   npm run ui:audit -- --project=mobile --project=mobile-dark --project=desktop
    ```
 
    To limit it to one route, set `UI_ROUTES` (`UI_ROUTES="/offers" npm run ui:audit ...`; PowerShell: `$env:UI_ROUTES="/offers"; npm run ui:audit ...`). If the project has no `ui:audit` script, use `npx playwright test -c playwright.ui.config.ts` when `scripts/ui/` and `playwright.ui.config.ts` exist. If neither exists, stop and say the project hasn't synced crew's UI templates - don't fall back to reading source.

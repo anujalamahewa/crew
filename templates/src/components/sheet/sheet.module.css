@@ -1,0 +1,67 @@
+/* check-repo: raw-hex allowed -- backdrop black */
+/* Shared baseline from crew's templates: don't edit per project. */
+
+/* Centred on every screen, phones included (never a bottom sheet). A tall
+   sheet keeps its title and buttons in view and scrolls its body. */
+.dialog :global(.modal-content) {
+  max-height: calc(var(--sheet-visible, 100dvh) - 2 * var(--bs-modal-margin));
+}
+
+.dialog :global(.modal-body) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* More of a long form below (sheet.tsx): its bottom edge fades out above the
+   buttons rather than cutting a field off. A mask, so it fades to whatever
+   is behind, in light and dark mode. */
+.dialog :global(.modal-body[data-more]) {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+}
+
+/* The header's close button: a 44px target, the X itself unchanged. */
+.close {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.5rem -0.75rem -0.5rem 0;
+  padding: 0;
+  background-size: 0.875rem;
+  background-position: center;
+}
+
+/* Phones: floating a little in from the screen's edges, with its buttons in
+   rows of up to three. */
+@media (max-width: 575.98px) {
+  /* The frame covers just what's on screen (sheet.tsx): above the iPhone
+     keyboard, and following Safari if it pans the page, so the sheet stays
+     centred in the visible area. */
+  .modal:global(.modal) {
+    top: var(--sheet-top, 0px);
+    bottom: auto;
+    height: var(--sheet-visible, 100dvh);
+    overflow: hidden;
+  }
+
+  /* Side by side, the main action last (under the thumb); a fourth button
+     starts a new row. */
+  .dialog :global(.modal-footer) {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .dialog :global(.modal-footer > *) {
+    margin: 0;
+  }
+
+  .dialog :global(.modal-footer .btn) {
+    flex: 1 1 calc((100% - 1rem) / 3);
+    min-width: 0;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  /* A line of text (Delete's "Are you sure?") takes a row of its own. */
+  .dialog :global(.modal-footer > :not(.btn)) {
+    flex-basis: 100%;
+  }
+}
