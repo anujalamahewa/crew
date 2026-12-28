@@ -52,6 +52,7 @@ crew fixes that by keeping one copy in one repo:
 | `crew:nextjs`      | skill | Next.js 16 App Router and static export: boundaries, routes, metadata, images, fonts, Turbopack and errors.        |
 | `crew:security`    | skill | Security rules: sign-in, sessions, CSRF, SQL, uploads, headers/CSP, secrets and personal data.                     |
 | `crew:testing`     | skill | Vitest, smoke and Playwright conventions: layers, fixtures, live data, failure paths and flakes.                   |
+| `crew:systematic-debugging` | skill | Find the root cause before fixing: reproduce, trace, test one theory at a time, then a failing test and one fix. From [superpowers](https://github.com/obra/superpowers) (MIT). |
 | `crew:performance` | skill | Core Web Vitals, bundle, fonts, images/R2 pipeline and measuring before and after.                                |
 | `crew:setup`       | skill | Sets up a project: plugin, hook, templates, scripts, port, `CLAUDE.md`, theme and the gate.                       |
 | `crew:docs`        | skill | Checks `CLAUDE.md`, the gate and scripts, ports, theme values and owned templates against the code.               |
