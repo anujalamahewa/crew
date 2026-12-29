@@ -55,9 +55,10 @@ export async function spacingOf(page: Page): Promise<Spacing | null> {
     const shown = (el: Element) => {
       const r = el.getBoundingClientRect();
       const s = getComputedStyle(el);
+      // Rounded: a zoomed-out WebKit page measures 1px as 1.0000006.
       return (
-        r.width > 1 &&
-        r.height > 1 &&
+        Math.round(r.width) > 1 &&
+        Math.round(r.height) > 1 &&
         s.visibility !== "hidden" &&
         s.opacity !== "0"
       );
