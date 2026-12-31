@@ -1,13 +1,14 @@
 // Whether every page is spaced the same: its title (the <h1>) at the same
-// height, the same gap under the title, the same gap between cards. A page's
-// screenshot is only compared with its own last one, so a title 8px lower than
-// on every other page, or cards 24px apart where the rest have 16px, passes run
-// after run: nothing changed. This compares the pages of one run with each
-// other. The e2e run does it at the end (e2e/global-setup.mts prints what it
-// finds and writes e2e-screenshots-latest/spacing.json), and the UI audit does
-// it in its report (scripts/ui/checks.ts). It reports, never fails a test: a
-// page can differ on purpose, and FRAME_EXCEPTIONS in e2e/project.ts is where
-// to say so (the rule "spacing").
+// height, the same gap under the title, the same gap between cards. The gap
+// under the title is crew's own number, so it's part of the frame a page must
+// sit in (e2e/frame.ts). The others are compared across the pages of one run: a
+// page's screenshot is only compared with its own last one, so a title 8px
+// lower than on every other page, or cards 24px apart where the rest have 16px,
+// passes run after run: nothing changed. The e2e run does it at the end
+// (e2e/global-setup.mts prints what it finds and writes
+// e2e-screenshots-latest/spacing.json), and the UI audit does it in its report
+// (scripts/ui/checks.ts). That reports, never fails a test. A page that differs
+// on purpose says so in FRAME_EXCEPTIONS in e2e/project.ts (the rule "spacing").
 // Shared baseline from crew's templates: don't edit per project.
 
 import type { Page } from "@playwright/test";
@@ -15,7 +16,7 @@ import type { FrameException, FrameRule } from "./types";
 
 /** A page's spacing, in CSS pixels, and what decides which titles are alike. */
 export type Spacing = {
-  /** From the top of the page to the top of the <h1>. */
+  /** From the top of the page to the <h1>, or to the band it's drawn in. */
   top: number;
   centred: boolean;
   /**
@@ -25,8 +26,9 @@ export type Spacing = {
    */
   above: string | null;
   /**
-   * From the bottom of the title, with the lines under it, to the next thing:
-   * its <header>, or the <h1> and the paragraphs right after it.
+   * From the bottom of the title, with the lines under it, to the next thing,
+   * on the page or in the panel it's in: its <header>, or the <h1> and the
+   * paragraphs closer to it than LINE.
    */
   below: number | null;
   /** Why there's no such gap; null when there is. */
@@ -41,6 +43,13 @@ export type SpacedScreen = {
   route: string;
   spacing: Spacing | null;
 };
+
+/**
+ * A paragraph closer to the title than this is one of its lines. From here on
+ * it's what follows the title, 24px away on every page (TITLE_GAP in
+ * e2e/frame.ts).
+ */
+const LINE = 22;
 
 /** Sizes this close, in CSS pixels, are the same (rounding). */
 const TOLERANCE = 2;
@@ -58,7 +67,7 @@ export const excused = (
 
 /** Measures the page's spacing, or null when it has no title on show. */
 export async function spacingOf(page: Page): Promise<Spacing | null> {
-  return page.evaluate(() => {
+  return page.evaluate((lineGap) => {
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
     const shown = (el: Element) => {
       const r = el.getBoundingClientRect();
@@ -156,40 +165,60 @@ export async function spacingOf(page: Page): Promise<Spacing | null> {
         (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
       );
 
-    // The title and the lines under it, together.
-    const titled: Element[] = [h1.closest("header") ?? h1];
-    if (titled[0] === h1)
-      for (
-        let next = h1.nextElementSibling;
-        next?.matches("p") && worded(next) && !boxed(next);
-        next = next.nextElementSibling
-      )
-        if (shown(next)) titled.push(next);
+    /**
+     * Where what it shows starts. An inline element's box is as tall as its
+     * font: in a tight line it starts above the line it's on.
+     */
+    const startOf = (el: Element) => {
+      const r = el.getClientRects()[0] ?? el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      const line = Number.parseFloat(s.lineHeight);
+      return s.display === "inline" && line && !el.matches(media) && !boxed(el)
+        ? r.top + (r.height - line) / 2
+        : r.top;
+    };
 
-    // The first thing under them: a card or another panel, words or a picture.
-    // Not a wrapper, whose own edge can be somewhere else (a row's negative
-    // margin). A title in a panel (a hero, one centred card) is spaced like
-    // what's in it, not like the other pages' titles.
-    let below: number | null = null;
-    let unmeasured: string | null = null;
-    if (panelOf(titled[0] ?? h1) === main) {
-      const bottom = Math.max(
-        ...titled.map((el) => el.getBoundingClientRect().bottom),
-      );
-      for (const el of main.querySelectorAll("*")) {
-        if (titled.some((part) => part.contains(el))) continue;
-        if (
-          !worded(el) &&
-          !el.matches(`.card, ${media}, ${controls}`) &&
-          !boxed(el)
-        )
+    // The gap under the title, on the page or in the panel it's in (a hero, one
+    // centred card): to the nearest card or other panel, words, control or
+    // picture. Not to a wrapper, whose own edge can be somewhere else (a row's
+    // negative margin), nor to what's beside the title or in another column.
+    const title = h1.closest("header") ?? h1;
+    const around = panelOf(title) ?? main;
+    let { left, right, bottom } = title.getBoundingClientRect();
+    const nearest = () => {
+      let found: { el: Element; gap: number } | null = null;
+      for (const el of around.querySelectorAll("*")) {
+        // Where it is first: a long page's styles take longer to read.
+        const r = el.getBoundingClientRect();
+        if (r.bottom <= bottom || (found && r.top - bottom >= found.gap))
           continue;
-        const gap = el.getBoundingClientRect().top - bottom;
-        if (gap < -1 || (below !== null && gap >= below)) continue;
-        if (shown(el) && !placed(el)) below = gap;
+        if (r.left >= right || r.right <= left || title.contains(el)) continue;
+        const thing =
+          worded(el) || el.matches(`.card, ${media}, ${controls}`) || boxed(el);
+        if (!thing || !shown(el) || placed(el)) continue;
+        const gap = startOf(el) - bottom;
+        if (gap >= -1 && (!found || gap < found.gap)) found = { el, gap };
       }
-      if (below === null) unmeasured = "nothing under the title";
-    } else unmeasured = "the title is in a panel";
+      return found;
+    };
+    let next = nearest();
+    // With no <header>, the paragraphs just under the <h1> are the title's own
+    // lines, and the gap starts after them.
+    if (title === h1)
+      while (
+        next &&
+        next.gap < lineGap &&
+        next.el.matches("p") &&
+        worded(next.el) &&
+        !boxed(next.el)
+      ) {
+        const line = next.el.getBoundingClientRect();
+        left = Math.min(left, line.left);
+        right = Math.max(right, line.right);
+        bottom = line.bottom;
+        next = nearest();
+      }
+    const below = next && Math.round(next.gap);
 
     // Each card's gap to the next one beside it and the next one under it.
     // Over 40px is another section, not a gap between cards, and a card in a
@@ -224,15 +253,17 @@ export async function spacingOf(page: Page): Promise<Spacing | null> {
     }
     const [usual] = [...gaps].toSorted((a, b) => b[1] - a[1]);
 
+    // A band drawn round the title is where the title starts for a visitor.
+    const start = boxed(title) ? title.getBoundingClientRect().top : top;
     return {
-      top: Math.round(top + window.scrollY),
+      top: Math.round(start + window.scrollY),
       centred: getComputedStyle(h1).textAlign === "center",
       above: firstAbove(main),
-      below: below === null ? null : Math.round(below),
-      unmeasured,
+      below,
+      unmeasured: below === null ? "nothing under the title" : null,
       cards: usual?.[0] ?? null,
     };
-  });
+  }, LINE);
 }
 
 /** One measurement of one screen. */
@@ -273,7 +304,8 @@ function differences(
 /**
  * The screens that aren't spaced as most pages are, as sentences. A title is
  * compared with those like it: with nothing above them, under the same thing
- * (a Back button), or centred. The gaps are compared across every page.
+ * (a Back button), or centred. The gap between cards is compared across every
+ * page. The gap under the title isn't here: it's a rule of the frame.
  */
 export function compareSpacing(screens: SpacedScreen[]): string[] {
   const pages = screens.flatMap((page) =>
@@ -292,11 +324,9 @@ export function compareSpacing(screens: SpacedScreen[]): string[] {
     group.measured.push({ page, value: spacing.top });
     titles.set(like, group);
   }
-  const gapsOf = (key: "below" | "cards") =>
-    pages.flatMap(({ page, spacing }): Measured[] => {
-      const value = spacing[key];
-      return value === null ? [] : [{ page, value }];
-    });
+  const cards = pages.flatMap(({ page, spacing }): Measured[] =>
+    spacing.cards === null ? [] : [{ page, value: spacing.cards }],
+  );
 
   return [
     ...[...titles.values()].flatMap(({ like, measured }) =>
@@ -307,12 +337,7 @@ export function compareSpacing(screens: SpacedScreen[]): string[] {
       ),
     ),
     ...differences(
-      gapsOf("below"),
-      (_, value, usual, peers) =>
-        `the gap under the title is ${value}px, not ${usual}px as on ${peers}`,
-    ),
-    ...differences(
-      gapsOf("cards"),
+      cards,
       (_, value, usual, peers) =>
         `the gap between cards is ${value}px, not ${usual}px as on ${peers}`,
     ),
@@ -320,8 +345,8 @@ export function compareSpacing(screens: SpacedScreen[]): string[] {
 }
 
 /**
- * The screens whose gap under the title can't be compared, by why: said, so
- * they aren't taken for ones that are right.
+ * The screens with no gap under the title to measure, by why: said, so they
+ * aren't taken for ones that are right.
  */
 export function unmeasuredGaps(screens: SpacedScreen[]): string[] {
   const reasons = new Map<string, Set<string>>();

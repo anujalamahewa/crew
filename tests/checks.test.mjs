@@ -799,11 +799,11 @@ test("spacing: a page is compared with the other pages", async () => {
   }));
   assert.equal(compareSpacing([...site, ...tabs]).length, 4);
 
-  // The gaps, across every page: a leaderboard's cards further apart.
+  // The gap between cards, across every page: a leaderboard's further apart.
+  // (The one under the title is the frame's: held to crew's number.)
   assert.deepEqual(
     compareSpacing([...site, at("leaderboard", 79, { below: 32, cards: 24 })]),
     [
-      "leaderboard (/leaderboard): the gap under the title is 32px, not 24px as on 3 other pages",
       "leaderboard (/leaderboard): the gap between cards is 24px, not 16px as on 3 other pages",
     ],
   );
@@ -814,9 +814,8 @@ test("spacing: a page is compared with the other pages", async () => {
   );
 });
 
-test("spacing: a title gap that can't be compared is said, not passed", async () => {
-  const { compareSpacing, unmeasuredGaps } =
-    await import("../templates/e2e/spacing.ts");
+test("spacing: a title with no gap to measure is said, not passed", async () => {
+  const { unmeasuredGaps } = await import("../templates/e2e/spacing.ts");
   const at = (screen, below, unmeasured = null) => ({
     screen,
     route: `/${screen}`,
@@ -829,19 +828,16 @@ test("spacing: a title gap that can't be compared is said, not passed", async ()
       cards: null,
     },
   });
-  const panel = "the title is in a panel";
+  const nothing = "nothing under the title";
   const screens = [
     at("bills", 24),
     at("offers", 24),
-    at("home", null, panel),
-    at("sign-in", null, panel),
-    at("empty", null, "nothing under the title"),
+    at("empty", null, nothing),
+    at("soon", null, nothing),
     { screen: "map", route: "/map", spacing: null },
   ];
-  assert.deepEqual(compareSpacing(screens), []);
   assert.deepEqual(unmeasuredGaps(screens), [
-    "the title is in a panel: home, sign-in",
-    "nothing under the title: empty",
+    "nothing under the title: empty, soon",
     "no title on show: map",
   ]);
   assert.deepEqual(unmeasuredGaps(screens.slice(0, 2)), []);
@@ -883,6 +879,7 @@ test("frame: every site's pages sit on the same edges", async () => {
     header: { left: 12, right: 390, box },
     footer: { left: 12, right: 390, box: { ...box, h: 91 } },
     content: { left: edge(12), right: edge(390), top: edge(24) },
+    titleGap: 24,
     text: { size: 14, line: 22.4 },
   };
   const said = (more, skip) =>
@@ -904,6 +901,12 @@ test("frame: every site's pages sit on the same edges", async () => {
   assert.deepEqual(said({ ...wide, ...rows(55) }, new Set(["sides"])), [
     "the header is 55px tall, not 61px or 105px",
   ]);
+  // The gap under the title; a page with nothing there has none to check.
+  assert.deepEqual(said({ titleGap: 16 }), [
+    "the gap under the title is 16px, not 24px",
+  ]);
+  assert.deepEqual(said({ titleGap: 16 }, new Set(["spacing"])), []);
+  assert.deepEqual(said({ titleGap: null }), []);
   // A site that never took crew's layout is off, not skipped.
   assert.match(said({ width: "" }).join(), /doesn't use crew's/);
   assert.deepEqual(frameLines(phone), {

@@ -1,8 +1,8 @@
 // Every screen (e2e/routes.ts) in a real browser, signed in as SIGN_IN_AS
 // (e2e/project.ts), passing e2e/checks.ts and e2e/frame.ts: no console errors,
 // uncaught exceptions or failed requests, no sideways scrolling, nothing too
-// small to tap, no broken images, and the edges, bars and body text every site
-// shares. One that fails is drawn beside a page with nothing wrong
+// small to tap, no broken images, and the edges, title gap, bars and body text
+// every site shares. One that fails is drawn beside a page with nothing wrong
 // (e2e/failures.ts); each one's measurements are kept as e2e/screenshots.ts
 // says. Tap targets under 44 px are noted on the test, not failed. The popups
 // are in e2e/popups.spec.mts.

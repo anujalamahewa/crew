@@ -380,12 +380,13 @@ export async function layoutOf(
     },
     { stable: STABLE, list: data ? [] : LIST, limit: LIMIT },
   );
+  const spacing = await spacingOf(page);
   return {
     boxes,
     data,
     alignment: await alignmentOf(page),
-    spacing: await spacingOf(page),
-    frame: popup ? null : await frameOf(page),
+    spacing,
+    frame: popup ? null : await frameOf(page, spacing),
   };
 }
 

@@ -6,9 +6,9 @@
 // it and leaves it running; a site with sign-in stops with an error instead,
 // as that server doesn't know this run's E2E_SECRET.
 // After the run (passed or failed), the pages' spacing is compared with each
-// other's: a title at another height or a gap of another size is printed and
-// listed in e2e-screenshots-latest/spacing.json, and the pages whose title gap
-// can't be compared are printed with why (e2e/spacing.ts). The pictures
+// other's: a title at another height, or cards another gap apart, is printed and
+// listed in e2e-screenshots-latest/spacing.json, and the pages with no gap under
+// a title to measure are printed with why (e2e/spacing.ts). The pictures
 // of what failed are listed (e2e/failures.ts), and with E2E_PICTURES=all each
 // device's screenshots are merged into one image,
 // e2e-screenshots-latest/<device>.png (e2e/flow.ts). The UI audit shares this
@@ -54,7 +54,7 @@ function pageSpacing(config: FullConfig, since: number) {
     const root = config.configFile ? dirname(config.configFile) : process.cwd();
     const latest = join(root, "e2e-screenshots-latest");
     const report: Record<string, string[]> = {};
-    /** What couldn't be compared, and on which devices. */
+    /** What had no title gap to measure, and on which devices. */
     const unmeasured = new Map<string, string[]>();
     for (const { name: device } of config.projects) {
       const screens = SCREENS.flatMap(({ name, route }): SpacedScreen[] => {
@@ -85,11 +85,11 @@ function pageSpacing(config: FullConfig, since: number) {
       );
     else
       process.stdout.write(
-        "Spacing: the same on every page it could compare\n",
+        "Spacing: the titles and cards line up on every page\n",
       );
     if (unmeasured.size)
       process.stdout.write(
-        `The gap under the title wasn't compared:\n${[...unmeasured]
+        `No gap under the title to measure:\n${[...unmeasured]
           .map(([gap, devices]) => `  ${devices.join(", ")}: ${gap}\n`)
           .join("")}`,
       );

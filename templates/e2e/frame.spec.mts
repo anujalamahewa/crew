@@ -1,11 +1,12 @@
 // The one browser check in `npm run check` (`npm run frame:check`, with
 // playwright.frame.config.ts): every screen (e2e/routes.ts) sits in the frame
-// every site shares (e2e/frame.ts), so a page with other margins, bars or body
-// text never ships. Each is opened once, as SIGN_IN_AS, and resized to each of
-// the project's devices (DEVICES in e2e/project.ts), a few at a time in the
-// tabs of one browser: they share what they load, so it takes seconds. What's
-// off is drawn in e2e-failures/frame/ beside a page that isn't
-// (e2e/failures.ts), except on CI, where nobody would see it.
+// every site shares (e2e/frame.ts), so a page with other margins, another gap
+// under its title, other bars or body text never ships. Each is opened once, as
+// SIGN_IN_AS, and resized to each of the project's devices (DEVICES in
+// e2e/project.ts), a few at a time in the tabs of one browser: they share what
+// they load, so it takes seconds. What's off is drawn in e2e-failures/frame/
+// beside a page that isn't (e2e/failures.ts), except on CI, where nobody would
+// see it.
 // It checks only this, in Chromium: what else a page must pass, the popups and
 // the iPhone's and iPad's own browser are `npm run e2e`'s, which checks the
 // frame too and so leaves this file out.
@@ -23,17 +24,16 @@ import {
 } from "@playwright/test";
 import { pictureFailure } from "./failures";
 import { type Frame, frameOf, type FrameProblem, frameProblems } from "./frame";
-import { atTop, openScreen } from "./inspect";
+import { atTop, openScreen, SETTLE } from "./inspect";
 import { DEVICES, FRAME_EXCEPTIONS, SIGN_IN_AS } from "./project";
 import { type Screen, SCREENS } from "./routes";
 import { sessionToken } from "./server";
-import { excused } from "./spacing";
+import { excused, spacingOf } from "./spacing";
 
 /** How many pages are open at once. */
 const TABS = 4;
 /** What a page gets to settle after a resize, in ms; while it's off, SETTLE. */
 const MOMENT = 50;
-const SETTLE = 3_000;
 /** The most pages drawn: one wrong everywhere (a header) shows in any of them. */
 const PICTURES = 5;
 
@@ -100,7 +100,7 @@ async function offAt(
     // oxlint-disable-next-line no-await-in-loop -- again while it's off
     await atTop(tab.page, MOMENT);
     // oxlint-disable-next-line no-await-in-loop -- as above
-    const frame = await frameOf(tab.page);
+    const frame = await frameOf(tab.page, await spacingOf(tab.page));
     const problems = frameProblems(frame, excused(route, FRAME_EXCEPTIONS));
     if (!problems.length) return null;
     if (Date.now() > until) return { size, frame, problems };
@@ -208,7 +208,7 @@ test("every page is in the frame", async ({ context, baseURL }, info) => {
   const wrong = results.filter((result) => said(result).length);
   if (!wrong.length) {
     process.stdout.write(
-      `Frame: ${results.length} page(s) at ${SIZES.length} sizes, the same margins, bars and body text on each.\n`,
+      `Frame: ${results.length} page(s) at ${SIZES.length} sizes, the same margins, title gap, bars and body text on each.\n`,
     );
     return;
   }

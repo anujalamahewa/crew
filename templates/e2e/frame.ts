@@ -1,6 +1,6 @@
 // Whether a page sits in the frame every site shares: the same side margins for
-// the header, the content and the footer, the same space above the content,
-// the same bar heights and body text. The numbers are crew's own
+// the header, the content and the footer, the same space above the content and
+// under the title, the same bar heights and body text. The numbers are crew's own
 // (src/styles/_crew-layout.scss), not the site's: compared only with its other
 // pages, a site that is wrong everywhere would pass. A page that differs on
 // purpose says so in FRAME_EXCEPTIONS (e2e/project.ts), rule by rule, with why.
@@ -10,6 +10,7 @@
 
 import type { Page } from "@playwright/test";
 import type { Box } from "./layout";
+import type { Spacing } from "./spacing";
 import type { FrameRule } from "./types";
 
 /** Bootstrap's sm, md, lg and xxl. */
@@ -17,6 +18,8 @@ const [SM, MD, LG, XXL] = [576, 768, 992, 1400] as const;
 
 /** From the header to the first thing on a page (--page-top). */
 const TOP = 24;
+/** From a page's title, with its lines, to what follows (Bootstrap's mb-4). */
+const TITLE_GAP = 24;
 /** The header on one row, and on two where a phone's links need their own. */
 const HEADER = 61;
 const HEADER_TWO_ROWS = 105;
@@ -46,6 +49,8 @@ export type Frame = {
   footer: Bar | null;
   /** The content's outer edges, `top` from the top of <main>; null: a blank page. */
   content: { left: Edge; right: Edge; top: Edge } | null;
+  /** Under the title and its lines (spacingOf); null: nothing there. */
+  titleGap: number | null;
   text: { size: number; line: number };
 };
 
@@ -130,6 +135,11 @@ export function frameProblems(
         top.box,
       );
   } else add("sides", "nothing shows in <main>");
+  if (frame.titleGap !== null && off(frame.titleGap, TITLE_GAP))
+    add(
+      "spacing",
+      `the gap under the title is ${frame.titleGap}px, not ${TITLE_GAP}px`,
+    );
 
   if (footer) {
     side("footer", "the footer", "left", footer.left, footer.box);
@@ -165,9 +175,15 @@ export function frameLines(frame: Frame): {
   return { vertical: [left, right], horizontal: [header, header + TOP] };
 }
 
-/** Measures the page's frame. Call it scrolled to the top. */
-export async function frameOf(page: Page): Promise<Frame> {
-  return page.evaluate(() => {
+/**
+ * Measures the page's frame, given its spacing (spacingOf in e2e/spacing.ts).
+ * Call it scrolled to the top.
+ */
+export async function frameOf(
+  page: Page,
+  spacing: Spacing | null,
+): Promise<Frame> {
+  const frame = await page.evaluate(() => {
     type Rect = { x: number; y: number; w: number; h: number };
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
     const px = (value: string) => Number.parseFloat(value) || 0;
@@ -323,4 +339,5 @@ export async function frameOf(page: Page): Promise<Frame> {
       text: { size: px(body.fontSize), line: px(body.lineHeight) },
     };
   });
+  return { ...frame, titleGap: spacing?.below ?? null };
 }

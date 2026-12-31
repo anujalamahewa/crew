@@ -24,6 +24,9 @@ import type { Popup } from "./types";
 /** The page has all it asked for after this long without asking again, in ms. */
 const QUIET = 500;
 
+/** How long a page that's off the frame gets to settle, in ms. */
+export const SETTLE = 3_000;
+
 /**
  * Follows what the page asks for. quiet() waits until every request has its
  * answer and there's nothing new for a moment, or until `most` ms have passed.
@@ -122,11 +125,22 @@ export async function inspectScreen(
   const images = await imageProblems(page);
   const { problems, small, marks } = await layoutProblems(page);
 
-  await atTop(page);
-  const layout = await layoutOf(page, { data: DATA_SCREENS.has(screen.name) });
-  const frame = layout.frame
-    ? frameProblems(layout.frame, excused(screen.route, FRAME_EXCEPTIONS))
-    : [];
+  const measured = async () => {
+    await atTop(page);
+    const layout = await layoutOf(page, {
+      data: DATA_SCREENS.has(screen.name),
+    });
+    const frame = layout.frame
+      ? frameProblems(layout.frame, excused(screen.route, FRAME_EXCEPTIONS))
+      : [];
+    return { layout, frame };
+  };
+  const until = Date.now() + SETTLE;
+  let { layout, frame } = await measured();
+  // What comes under the title can still be landing.
+  while (frame.length && Date.now() < until)
+    // oxlint-disable-next-line no-await-in-loop -- again while it's off
+    ({ layout, frame } = await measured());
   return {
     errors,
     problems: [

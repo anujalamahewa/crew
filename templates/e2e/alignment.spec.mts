@@ -1,10 +1,10 @@
 // The checks that say how a page looks, against small pages with a known
 // fault, and against layouts made that way on purpose that must stay quiet: the
 // alignment notes (alignmentOf in e2e/layout.ts), the frame every site shares
-// (e2e/frame.ts), and the UI audit's card heights and its use of that frame
-// (scripts/ui/checks.ts). A run
-// where every page passes means something only if these do: a fault here that
-// stops being found is a rule that broke.
+// (e2e/frame.ts), and the UI audit's card heights, its keyboard pass and its use
+// of that frame (scripts/ui/checks.ts). A run where every page passes means
+// something only if these do: a fault here that stops being found is a rule that
+// broke.
 // The pages are set in the browser (no server, no data), so each test takes
 // milliseconds, on every device: WebKit for the phones and iPads, Chromium
 // for the desktop. A page's spacing (spacingOf in e2e/spacing.ts), which the run
@@ -12,7 +12,7 @@
 // Shared baseline from crew's templates: don't edit per project.
 
 import { expect, type Page, test } from "@playwright/test";
-import { auditPage, type Issue } from "../scripts/ui/checks";
+import { auditPage, type Issue, keyboardIssues } from "../scripts/ui/checks";
 import { frameOf, frameProblems } from "./frame";
 import { alignmentOf } from "./layout";
 import { type Spacing, spacingOf } from "./spacing";
@@ -188,9 +188,34 @@ const SPACING: [string, string, Spacing | null][] = [
     at(16, { below: 20 }),
   ],
   [
-    "no gap under a title in a panel: it's spaced like what's in there",
+    "a line in a box of its own as one of the title's",
+    `<main><h1>Care</h1><div><p style="margin-top: 20px">What he does.</p></div><div class="card" style="margin-top: 24px">A</div></main>`,
+    at(16, { below: 24 }),
+  ],
+  [
+    "a paragraph as far away as the next thing should be",
+    `<main><h1>Rules</h1><p style="margin-top: 24px">Three to six players.</p><p>One night.</p></main>`,
+    at(16, { below: 24 }),
+  ],
+  [
+    "a big number by its line, not its font's own height",
+    `<main><h1>Gone</h1><div style="margin-top: 24px; font-size: 60px; line-height: 1">Day <span>012</span></div></main>`,
+    at(16, { below: 24 }),
+  ],
+  [
+    "the gap in the panel a title is in",
     `<main><div style="padding: 8px; background: #dde"><h1>Sign in</h1><p>With a link.</p><div class="card" style="margin-top: 12px">A</div></div></main>`,
-    at(24, { unmeasured: "the title is in a panel" }),
+    at(24, { below: 12 }),
+  ],
+  [
+    "a band drawn round the title, not the words in it",
+    `<main><header style="padding: 20px; margin-bottom: 24px; background: #dde"><h1>Play</h1></header><p>Three to six players.</p></main>`,
+    at(16, { below: 24 }),
+  ],
+  [
+    "what's under the title, not nearer in another column",
+    `<main style="display: flex"><div style="flex: 1"><h1>Play</h1><div class="card" style="margin-top: 24px">A</div></div><p style="flex: 1; padding-top: 60px">How to play</p></main>`,
+    at(16, { below: 24 }),
   ],
 ];
 
@@ -223,7 +248,10 @@ const FRAMED = ({
 <main ${main}>${body}</main>
 <footer id="site-footer" style="${foot}"><div class="container">© Site</div></footer>`;
 
-const PAGE = "<h1>Bills</h1><p>What the page is for.</p>";
+/** A title and its line, and this far to what's next. */
+const TITLED = (gap: number) =>
+  `<h1>Bills</h1><p style="margin-bottom: ${gap}px">What the page is for.</p>`;
+const PAGE = TITLED(24);
 
 /** Pages off the frame in one way, and what must be said of each. */
 const OFF_FRAME: [string, Parameters<typeof FRAMED>[0], RegExp][] = [
@@ -246,6 +274,11 @@ const OFF_FRAME: [string, Parameters<typeof FRAMED>[0], RegExp][] = [
     "a title 8px lower",
     { body: `<div style="padding-top: 8px">${PAGE}</div>` },
     /^the space above the content is 32px, not 24px: h1 "Bills"$/,
+  ],
+  [
+    "a card too close to the title",
+    { body: `${TITLED(16)}<div class="card">A</div>` },
+    /^the gap under the title is 16px, not 24px$/,
   ],
   [
     "a header off the page's edges",
@@ -304,7 +337,8 @@ const IN_FRAME: [string, Parameters<typeof FRAMED>[0]][] = [
 /** What's said of a framed page with these parts. */
 const problemsOn = async (page: Page, parts: Parameters<typeof FRAMED>[0]) => {
   await page.setContent(FRAMED(parts));
-  return frameProblems(await frameOf(page)).map(({ what }) => what);
+  const frame = await frameOf(page, await spacingOf(page));
+  return frameProblems(frame).map(({ what }) => what);
 };
 
 test.describe("page frame", () => {
@@ -349,6 +383,69 @@ test.describe("the UI audit's frame", () => {
   test("passes one in the frame", async ({ page }) => {
     expect(await auditOn(page, FRAMED({ body: PAGE }), "layout")).toEqual([]);
   });
+});
+
+/** Pages the audit tabs through, and what it must say of each. */
+const KEY_FAULTS: [string, string, RegExp][] = [
+  [
+    "a button with a shadow and no ring",
+    `<style>.flat { outline: none !important; box-shadow: 0 1px 2px #888; }</style><button class="flat">Save</button><button>Next</button>`,
+    /^no visible focus ring on "Save"$/,
+  ],
+  [
+    "a stop on something invisible",
+    `<button style="opacity: 0">Ghost</button><button>Next</button>`,
+    /^focus lands on an invisible control \("Ghost"\)$/,
+  ],
+  [
+    "a control that loses the focus",
+    `<button>One</button><button onfocus="this.blur()">Two</button><button>Three</button>`,
+    /^Tab 2 loses the focus after "One"/,
+  ],
+];
+
+/** Pages a keyboard gets through, however the ring is drawn. */
+const KEY_PASSES: [string, string][] = [
+  ["the end of the page", "<button>Save</button><button>Cancel</button>"],
+  ["a page with nothing to tab to", "<p>Only words.</p>"],
+  [
+    "a ring on a box laid over the card",
+    `<style>.over { position: relative; } .over::after { content: ""; position: absolute; inset: 0; } .over:focus-visible { outline: none; } .over:focus-visible::after { outline: 2px solid blue; }</style><button class="over">Open</button><button>Next</button>`,
+  ],
+  [
+    "a ring on the card round it",
+    `<style>.card { box-shadow: 0 1px 2px #888; } .card button:focus-visible { outline: none; } .card:has(button:focus-visible) { box-shadow: 0 0 0 4px blue; }</style><div class="card"><button>Open</button></div><button>Next</button>`,
+  ],
+  [
+    "a hidden box whose label shows the ring",
+    `<style>input { position: absolute; opacity: 0; } input:focus-visible + label { outline: 2px solid blue; }</style><input type="checkbox" id="a"><label for="a">Snacks</label><button>Next</button>`,
+  ],
+  [
+    "a date's day, month and year",
+    `<input type="date" aria-label="Day"><button>Next</button>`,
+  ],
+];
+
+/** What the UI audit's keyboard pass says of a page. */
+async function keysOn(page: Page, body: string) {
+  await page.setContent(`<!doctype html>${BASE}<body>${body}</body>`);
+  const issues = await keyboardIssues(page, "page");
+  return issues.map(({ what }) => what);
+}
+
+test.describe("the UI audit's keyboard pass", () => {
+  for (const [name, body, issue] of KEY_FAULTS)
+    test(`finds ${name}`, async ({ page, browserName }) => {
+      test.skip(
+        browserName === "webkit" && name.includes("loses the focus"),
+        "WebKit starts at the top again, as after the last control",
+      );
+      expect(await keysOn(page, body)).toEqual([expect.stringMatching(issue)]);
+    });
+  for (const [name, body] of KEY_PASSES)
+    test(`passes ${name}`, async ({ page }) => {
+      expect(await keysOn(page, body)).toEqual([]);
+    });
 });
 
 /** What the UI audit says of the card heights on a page. */

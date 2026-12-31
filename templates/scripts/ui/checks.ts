@@ -48,7 +48,7 @@ export type Issue = {
 
 /** A page's measurements, compared across the site. */
 type Measured = {
-  /** Its margins, bars and body text, held against crew's own numbers. */
+  /** Its margins, title gap, bars and body text, held to crew's own numbers. */
   frame: Frame;
   /** Where its title is, and its gaps; null without a title on show. */
   spacing: Spacing | null;
@@ -474,7 +474,8 @@ export async function auditPage(
     Object.assign(issue, { screen }),
   );
   if (!result.page) return { screen, route, device, page: null, issues };
-  const frame = await frameOf(page);
+  const spacing = await spacingOf(page);
+  const frame = await frameOf(page, spacing);
   issues.push(
     ...frameProblems(frame, excused(route, FRAME_EXCEPTIONS)).map(
       ({ what, box }): Issue => ({
@@ -491,7 +492,7 @@ export async function auditPage(
     screen,
     route,
     device,
-    page: { ...result.page, frame, spacing: await spacingOf(page) },
+    page: { ...result.page, frame, spacing },
     issues,
   };
 }
@@ -586,93 +587,171 @@ export async function axeAudit(
   return { issues, installed: true };
 }
 
+/** A Tab stop, kept in the page until the focus has moved on. */
+type Stop = {
+  el: Element;
+  /** What could draw its ring, and the ring on each while it had the focus. */
+  near: Element[];
+  rings: string[];
+  shown: boolean;
+  selector: string;
+  name: string;
+};
+
 /**
- * Tabs through the page and reports the stops with no visible focus ring and
- * stops on something invisible. This is a heuristic: a real keyboard and a
- * screen reader are still a manual check.
+ * Tabs through the page and reports the stops with no visible focus ring, the
+ * ones on something invisible, and one that loses the focus. This is a
+ * heuristic: a real keyboard and a screen reader are still a manual check.
  */
 export async function keyboardIssues(
   page: Page,
   screen: string,
 ): Promise<Issue[]> {
   const issues: Issue[] = [];
-  const seen = new Set<string>();
-  for (let i = 0; i < 60; i++) {
+  const add = (where: string, what: string, selector?: string) =>
+    issues.push({
+      category: "focus",
+      screen,
+      where,
+      what,
+      severity: "should-fix",
+      selector,
+    });
+  const told = new Set<string>();
+  // Every stop so far, the last one, and the one the focus was lost after.
+  const memory = await page.evaluateHandle(() => ({
+    stops: new Set<Element>(),
+    last: null as Stop | null,
+    lost: null as Stop | null,
+  }));
+
+  let nowhere = 0;
+  for (let i = 1; i <= 60; i++) {
     // oxlint-disable-next-line no-await-in-loop -- keys are pressed in order
     await page.keyboard.press("Tab");
     // oxlint-disable-next-line no-await-in-loop -- one focus stop at a time
-    const stop = await page.evaluate(() => {
-      const el = document.activeElement;
-      if (!el || el === document.body || el === document.documentElement)
-        return { lost: true } as const;
-      const rect = el.getBoundingClientRect();
-      const style = getComputedStyle(el);
-      const shown =
-        rect.width > 1 &&
-        rect.height > 1 &&
-        style.visibility !== "hidden" &&
-        style.display !== "none" &&
-        style.opacity !== "0";
-      const ring =
-        (style.outlineStyle !== "none" &&
-          Number.parseFloat(style.outlineWidth) > 0) ||
-        (style.boxShadow !== "none" && style.boxShadow !== "");
-      let part = el.tagName.toLowerCase();
-      if (el.id) part += `#${el.id}`;
-      const cls = [...el.classList]
+    const { state, left, dropped } = await page.evaluate((kept) => {
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
+      const shown = (el: Element) => {
+        const rect = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return (
+          rect.width > 1 &&
+          rect.height > 1 &&
+          style.visibility !== "hidden" &&
+          style.display !== "none" &&
+          style.opacity !== "0"
+        );
+      };
+      /** The outline and shadow on an element and on the boxes it draws itself. */
+      const ringsOn = (el: Element) => {
+        const seen = shown(el);
+        return [undefined, "::before", "::after"].map((part) => {
+          const style = getComputedStyle(el, part);
+          if (!seen || (part && style.content === "none")) return "";
+          const outline =
+            style.outlineStyle !== "none" &&
+            Number.parseFloat(style.outlineWidth) > 0
+              ? `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
+              : "";
+          return outline + (style.boxShadow === "none" ? "" : style.boxShadow);
+        });
+      };
+
+      const active = document.activeElement;
+      const el =
+        active === document.body || active === document.documentElement
+          ? null
+          : active;
+      const { last, lost, stops } = kept;
+      // Still in it: a date's day, month and year, or a frame's own controls.
+      if (el && el === last?.el)
+        return { state: "same" as const, left: null, dropped: null };
+
+      // A ring is what the last stop had and has no more, wherever it's drawn: a
+      // shadow that's always there isn't one.
+      const now = last?.near.flatMap(ringsOn) ?? [];
+      const previous = last && {
+        selector: last.selector,
+        name: last.name,
+        shown: last.shown,
+        ring: last.rings.some((ring, at) => ring !== "" && ring !== now[at]),
+      };
+      if (!el) {
+        kept.lost = last ?? lost;
+        kept.last = null;
+        return { state: "nowhere" as const, left: previous, dropped: null };
+      }
+
+      let selector = el.tagName.toLowerCase();
+      if (el.id) selector += `#${el.id}`;
+      const classes = [...el.classList]
         .filter((c) => !c.startsWith("crew-ui"))
         .slice(0, 2);
-      if (cls.length) part += `.${cls.join(".")}`;
-      const parent = el.parentElement;
-      if (parent) {
-        const siblings = [...parent.children].filter(
-          (c) => c.tagName === el.tagName,
-        );
-        if (siblings.length > 1)
-          part += `:nth-of-type(${siblings.indexOf(el) + 1})`;
-      }
-      return {
-        lost: false,
-        selector: part,
-        shown,
-        ring,
+      if (classes.length) selector += `.${classes.join(".")}`;
+      const siblings = [...(el.parentElement?.children ?? [])].filter(
+        (c) => c.tagName === el.tagName,
+      );
+      if (siblings.length > 1)
+        selector += `:nth-of-type(${siblings.indexOf(el) + 1})`;
+
+      // The control, what's in it, the label or button that stands in for a
+      // hidden one, and the card round it.
+      const near = [el, ...el.children];
+      if (el instanceof HTMLInputElement) near.push(...(el.labels ?? []));
+      if (el.nextElementSibling) near.push(el.nextElementSibling);
+      for (
+        let up = el.parentElement;
+        up && up !== document.body;
+        up = up.parentElement
+      )
+        near.push(up);
+      kept.last = {
+        el,
+        near,
+        rings: near.flatMap(ringsOn),
+        shown: shown(el),
+        selector,
         name:
           el.getAttribute("aria-label") ??
           el.textContent?.replace(/\s+/g, " ").trim().slice(0, 40) ??
           "",
-      } as const;
-    });
-    if (stop.lost) {
-      issues.push({
-        category: "focus",
-        screen,
-        where: "page",
-        what: `Tab ${i + 1} left the page (nothing focused)`,
-        severity: "should-fix",
-      });
-      break;
+      };
+      kept.lost = null;
+      // After the page's last control the focus leaves it, then comes round to
+      // the first one. Lost anywhere else, it goes on from there. (WebKit starts
+      // at the top again after both, so only Chromium tells them apart.)
+      const onward =
+        lost &&
+        (!lost.el.isConnected ||
+          lost.el.compareDocumentPosition(el) &
+            Node.DOCUMENT_POSITION_FOLLOWING);
+      const again = stops.has(el);
+      stops.add(el);
+      return {
+        state: again ? ("again" as const) : ("new" as const),
+        left: previous,
+        dropped: lost && onward && !again ? lost.name : null,
+      };
+    }, memory);
+
+    if (left && !left.ring && !told.has(left.selector)) {
+      told.add(left.selector);
+      add(
+        left.selector,
+        left.shown
+          ? `no visible focus ring on "${left.name}"`
+          : `focus lands on an invisible control ("${left.name}")`,
+        left.selector,
+      );
     }
-    if (!stop.shown) {
-      issues.push({
-        category: "focus",
-        screen,
-        where: stop.selector,
-        what: `focus lands on an invisible control ("${stop.name}")`,
-        severity: "should-fix",
-        selector: stop.selector,
-      });
-    } else if (!stop.ring && !seen.has(stop.selector)) {
-      seen.add(stop.selector);
-      issues.push({
-        category: "focus",
-        screen,
-        where: stop.selector,
-        what: `no visible focus ring on "${stop.name}"`,
-        severity: "should-fix",
-        selector: stop.selector,
-      });
-    }
-    if (seen.size >= 40) break;
+    if (dropped !== null)
+      add(
+        "page",
+        `Tab ${i - 1} loses the focus after "${dropped}" (nothing is focused until the next Tab)`,
+      );
+    nowhere = state === "nowhere" ? nowhere + 1 : 0;
+    if (state === "again" || nowhere > 1) break;
   }
   return issues;
 }

@@ -258,7 +258,7 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
       alike.flatMap(({ screen, route, page: measured }) =>
         measured ? [{ screen, route, spacing: measured.spacing }] : [],
       ),
-    ).map((gap) => `The gap under the title wasn't compared: ${gap}.`),
+    ).map((gap) => `No gap under the title to measure: ${gap}.`),
   );
   writeFileSync(
     join(out, "report.json"),
