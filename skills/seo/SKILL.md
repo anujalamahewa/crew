@@ -1,6 +1,6 @@
 ---
 name: seo
-description: Only anuja-lamahewa-app (anujalamahewa.com) is open to search engines; every other project is kept out of search, and this skill says how. Search, sharing and AI-search rules for Next.js static-export sites on Cloudflare Pages - page metadata (title, description, canonical, robots), one h1, Open Graph share cards, JSON-LD structured data, sitemap and robots.txt, images, internal links, Core Web Vitals, AI crawlers and llms.txt. Use when adding or changing a page, its metadata, its content or images, sitemap.ts, robots.ts, _headers or _redirects, or when asked about SEO, rankings, rich results, link previews or AI search visibility.
+description: Only anuja-lamahewa (anujalamahewa.com) is open to search engines; every other project is kept out of search, and this skill says how. Search, sharing and AI-search rules for Next.js static-export sites on Cloudflare Pages - page metadata (title, description, canonical, robots), one h1, Open Graph share cards, JSON-LD structured data, sitemap and robots.txt, images, internal links, Core Web Vitals, AI crawlers and llms.txt. Use when adding or changing a page, its metadata, its content or images, sitemap.ts, robots.ts, _headers or _redirects, or when asked about SEO, rankings, rich results, link previews or AI search visibility.
 ---
 
 # SEO, sharing and AI search
@@ -11,7 +11,7 @@ Shared rules for small Next.js sites built with `output: 'export'` and served by
 
 ## Only anujalamahewa.com is in search
 
-**Decided by the owner (December 2026): `anuja-lamahewa-app` is the only site open to search engines. Every other project, and every new one, stays out of search: people reach it by typing or sharing its URL.** Rules 1 to 14 are for anuja-lamahewa-app. For any other project this section is the whole SEO job. Never add SEO to one, or suggest it, unless the user names that site and asks for it to be in search.
+**Decided by the owner (December 2026): `anuja-lamahewa` is the only site open to search engines. Every other project, and every new one, stays out of search: people reach it by typing or sharing its URL.** Rules 1 to 14 are for anuja-lamahewa. For any other project this section is the whole SEO job. Never add SEO to one, or suggest it, unless the user names that site and asks for it to be in search.
 
 Every other project has:
 
@@ -23,11 +23,11 @@ Every other project has:
 
 `noindex` is not access control: anyone with the URL can open the page. Private data still needs sign-in (`crew:security`). Search results already listed go as each engine visits again; the Removals tool in Search Console is faster, and an owner task.
 
-A finding here is **blocking** when one of these sites can be indexed (a missing header or meta tag, a sitemap, a page that sets `index: true`), or when anuja-lamahewa-app can't be.
+A finding here is **blocking** when one of these sites can be indexed (a missing header or meta tag, a sitemap, a page that sets `index: true`), or when anuja-lamahewa can't be.
 
 ## Check the build
 
-`npm run seo:check` (or `node scripts/seo/pages.mjs out`, after the project's build) lists every page's title, description, canonical, robots, h1, share image, JSON-LD types and images. It then checks them against the sitemap and robots.txt, and fails when `robots.txt` or `public/_headers` hides a page's canonical address, or a share image is missing. It exits 1 on a blocking problem. Add `--json` for the raw data. The script is copied from crew's templates (`scripts/seo/pages.mjs`); when the project doesn't have it, run `${CLAUDE_PLUGIN_ROOT}/templates/scripts/seo/pages.mjs out`. It is only for anuja-lamahewa-app: on a site kept out of search it fails by design. To add it there, copy the script and add `"seo:check": "node scripts/seo/pages.mjs out"` to `package.json` and to the gate after the build and before smoke. The project's smoke test already checks one `<h1>` and parsable JSON-LD per page. This checks the rest.
+`npm run seo:check` (or `node scripts/seo/pages.mjs out`, after the project's build) lists every page's title, description, canonical, robots, h1, share image, JSON-LD types and images. It then checks them against the sitemap and robots.txt, and fails when `robots.txt` or `public/_headers` hides a page's canonical address, or a share image is missing. It exits 1 on a blocking problem. Add `--json` for the raw data. The script is copied from crew's templates (`scripts/seo/pages.mjs`); when the project doesn't have it, run `${CLAUDE_PLUGIN_ROOT}/templates/scripts/seo/pages.mjs out`. It is only for anuja-lamahewa: on a site kept out of search it fails by design. To add it there, copy the script and add `"seo:check": "node scripts/seo/pages.mjs out"` to `package.json` and to the gate after the build and before smoke. The project's smoke test already checks one `<h1>` and parsable JSON-LD per page. This checks the rest.
 
 ## Start a new site
 

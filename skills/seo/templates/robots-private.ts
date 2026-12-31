@@ -1,5 +1,5 @@
 // SEO template from crew's seo skill: src/app/robots.ts for every site except
-// anuja-lamahewa-app. The site stays out of search: people type its URL.
+// anuja-lamahewa. The site stays out of search: people type its URL.
 // Not compiled here: the project's copy is the source of truth.
 //
 // Every page is noindex (public/_headers and the root layout). Search engines

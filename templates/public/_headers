@@ -25,7 +25,7 @@
 # silently. (Do not add these two if the site doesn't use analytics.)
 #
 # X-Robots-Tag keeps the whole site out of search: people type its URL. Only
-# anuja-lamahewa-app is in search, so only it goes without this line (the seo
+# anuja-lamahewa is in search, so only it goes without this line (the seo
 # skill).
 /*
   X-Robots-Tag: noindex, nofollow, noarchive
@@ -36,7 +36,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
 
-# For anuja-lamahewa-app, the one site in search (others are covered above):
+# For anuja-lamahewa, the one site in search (others are covered above):
 # keep the pages.dev copies out of search results; only the custom domain (or
 # the production alias while there is no custom domain) should be indexed.
 # Remove the production rule if the pages.dev URL is the real site, or search

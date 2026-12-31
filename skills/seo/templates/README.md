@@ -1,6 +1,6 @@
 # SEO templates
 
-Only anuja-lamahewa-app is in search (the skill says why): a new site takes
+Only anuja-lamahewa is in search (the skill says why): a new site takes
 `site.ts`, `metadata.ts` (with `robots: { index: false, follow: false }`) and
 `robots-private.ts`, and no sitemap or JSON-LD.
 
@@ -14,8 +14,8 @@ source of truth.
 - `json-ld.tsx` — the escaping `<JsonLd>` helper and the site's `@graph`.
 - `sitemap.ts` — `src/app/sitemap.ts`, with last-commit dates.
 - `robots-private.ts` — `src/app/robots.ts` for every site except
-  anuja-lamahewa-app: kept out of search.
-- `robots.ts` — `src/app/robots.ts` for a site in search (anuja-lamahewa-app
+  anuja-lamahewa: kept out of search.
+- `robots.ts` — `src/app/robots.ts` for a site in search (anuja-lamahewa
   only), naming the sitemap.
 - `opengraph-image.tsx` — a generated 1200 × 630 share card. A static
   `opengraph-image.png` + `opengraph-image.alt.txt` is simpler when the card

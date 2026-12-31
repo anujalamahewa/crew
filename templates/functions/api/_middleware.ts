@@ -12,7 +12,7 @@
 // - A thrown error becomes JSON 500. The Pages 404 page, an empty 405 and any
 //   other non-JSON error become JSON too, never cached, so callers never get
 //   HTML or a bare "error code: 1101".
-// - Every response is noindex: only anuja-lamahewa-app is in search (the seo
+// - Every response is noindex: only anuja-lamahewa is in search (the seo
 //   skill), and _headers doesn't reach Functions.
 // - Every response is nosniff; JSON and errors are no-store. _headers doesn't
 //   apply to Pages Functions responses, so this is where the API's headers go.
