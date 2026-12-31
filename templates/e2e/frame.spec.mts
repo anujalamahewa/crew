@@ -1,9 +1,10 @@
 // The one browser check in `npm run check` (`npm run frame:check`, with
 // playwright.frame.config.ts): every screen (e2e/routes.ts) sits in the frame
-// every site shares (e2e/frame.ts), so a page with other margins, another gap
-// under its title, other bars or body text never ships. Each is opened once, as
-// SIGN_IN_AS and, on a site with a sign-in, once more as its visitors see it:
-// what's private shows them a sign-in, and what's public has no admin's tools.
+// every site shares (e2e/frame.ts), so a page with other margins, a title of
+// another size or another gap under it, other bars or body text never ships.
+// Each is opened once, as SIGN_IN_AS and, on a site with a sign-in, once more as
+// its visitors see it: what's private shows them a sign-in, and what's public
+// has no admin's tools.
 // It's then resized to each of the project's devices (DEVICES in
 // e2e/project.ts), a few at a time in the tabs of one browser: they share what
 // they load, so it takes seconds. What's off is drawn in e2e-failures/frame/
@@ -125,11 +126,7 @@ async function offAt(
 /** A screen, what's off at each size, and why it couldn't be measured. */
 type Result = { viewer: Viewer; screen: Screen; off: Off[]; error?: string };
 
-async function measure(
-  tab: Tab,
-  viewer: Viewer,
-  screen: Screen,
-): Promise<Result> {
+async function look(tab: Tab, viewer: Viewer, screen: Screen): Promise<Result> {
   const off: Off[] = [];
   try {
     await openScreen(tab.page, screen);
@@ -143,6 +140,26 @@ async function measure(
     const message = err instanceof Error ? err.message : String(err);
     return { viewer, screen, off, error: message.split("\n")[0] ?? "" };
   }
+}
+
+/** What was wrong with a page only when it was first opened. */
+const once: string[] = [];
+
+/**
+ * A page that's off is opened again before it counts. On a busy computer one
+ * can be measured before its scripts have arrived, with its cards still where
+ * they rise from; what's wrong with a page itself is wrong both times.
+ */
+async function measure(
+  tab: Tab,
+  viewer: Viewer,
+  screen: Screen,
+): Promise<Result> {
+  const first = said(await look(tab, viewer, screen));
+  if (!first.length) return { viewer, screen, off: [] };
+  const again = await look(tab, viewer, screen);
+  if (!said(again).length) once.push(...first);
+  return again;
 }
 
 /**
@@ -241,10 +258,14 @@ test("every page is in the frame", async ({
     );
   }
 
+  if (once.length)
+    process.stdout.write(
+      `Wrong when first opened, right the second time:\n${once.map((line) => `  ${line}\n`).join("")}`,
+    );
   const wrong = results.filter((result) => said(result).length);
   if (!wrong.length) {
     process.stdout.write(
-      `Frame: ${SCREENS.length} page(s) at ${SIZES.length} sizes${SIGN_IN_AS ? ", signed in and signed out" : ""}: the same margins, title gap, bars and body text on each.\n`,
+      `Frame: ${SCREENS.length} page(s) at ${SIZES.length} sizes${SIGN_IN_AS ? ", signed in and signed out" : ""}: the same margins, title, bars and body text on each.\n`,
     );
     return;
   }

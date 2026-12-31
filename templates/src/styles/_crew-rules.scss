@@ -19,8 +19,8 @@
   --font-size-lead: #{$lead-font-size}; // 18px: tagline, intro paragraph
   --font-size-title-sm: #{$h3-font-size}; // 20px: job and card titles, subsections
   --font-size-title-md: 1.25rem; // 20px (24px from 768px): section headings
-  --font-size-title-lg: 1.875rem; // 30px (36px from 768px): page title
-  --font-size-display: 2.25rem; // 36px (48px from 768px): homepage name only
+  --font-size-title-lg: 1.875rem; // 30px (36px from 768px): every page's title
+  --font-size-display: 2.25rem; // 36px (48px from 768px): big figures, never a title
   --font-size-h1: var(--font-size-title-lg);
   --font-size-h2: var(--font-size-title-md);
   --font-size-h3: var(--font-size-title-sm);

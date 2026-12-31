@@ -40,9 +40,10 @@ export type Popup = {
 
 /**
  * What e2e/frame.ts measures on every page: the content's side margins and the
- * space above it, the header, the footer, the body text; and "spacing", the gap
- * under the title and, compared with the site's other pages (e2e/spacing.ts),
- * the title's height and the gap between cards.
+ * space above it, the header, the footer; "text", the size of the title and of
+ * the body text; and "spacing", the gap under the title and, compared with the
+ * site's other pages (e2e/spacing.ts), how high up the title is and the gap
+ * between cards.
  */
 export type FrameRule =
   "sides" | "top" | "header" | "footer" | "text" | "spacing";

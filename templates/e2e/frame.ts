@@ -1,9 +1,10 @@
 // Whether a page sits in the frame every site shares: the same side margins for
 // the header, the content and the footer, the same space above the content and
-// under the title, the same bar heights and body text. The numbers are crew's own
-// (src/styles/_crew-layout.scss), not the site's: compared only with its other
-// pages, a site that is wrong everywhere would pass. A page that differs on
-// purpose says so in FRAME_EXCEPTIONS (e2e/project.ts), rule by rule, with why.
+// under the title, the same bar heights, title size and body text. The numbers
+// are crew's own (src/styles/_crew-layout.scss, and _crew-rules.scss for text),
+// not the site's: compared only with its other pages, a site that is wrong
+// everywhere would pass. A page that differs on purpose says so in
+// FRAME_EXCEPTIONS (e2e/project.ts), rule by rule, with why.
 // pages.spec.mts fails a page that is off, and e2e/failures.ts draws the lines
 // it should have been on.
 // Shared baseline from crew's templates: don't edit per project.
@@ -25,12 +26,17 @@ const HEADER = 61;
 const HEADER_TWO_ROWS = 105;
 /** The footer from md up, on one line or two. */
 const FOOTER = 61;
+/** The page's title (--font-size-title-lg): on phones, and from md up. */
+const TITLE_PHONE = 30;
+const TITLE = 36;
 /** Body text: its size and line height. */
 const TEXT = 14;
 const LINE = 22.4;
 
-/** Sizes this close, in CSS pixels, are the same (rounding). */
+/** Edges and heights this close, in CSS pixels, are the same (rounding). */
 const TOLERANCE = 2;
+/** Text is the size its stylesheet says, so a pixel off is another size. */
+const TEXT_TOLERANCE = 0.5;
 
 /** An edge of the content: where it is, and what's there. */
 export type Edge = { at: number; name: string; box: Box };
@@ -49,6 +55,8 @@ export type Frame = {
   footer: Bar | null;
   /** The content's outer edges, `top` from the top of <main>; null: a blank page. */
   content: { left: Edge; right: Edge; top: Edge } | null;
+  /** The title, as big as its biggest words; null: none on show. */
+  title: { size: number; box: Box } | null;
   /** Under the title and its lines (spacingOf); null: nothing there. */
   titleGap: number | null;
   text: { size: number; line: number };
@@ -74,7 +82,8 @@ export function sidesAt({
 }
 
 /** Whether a size or an edge isn't where it should be, rounding aside. */
-const off = (at: number, want: number) => Math.abs(at - want) > TOLERANCE;
+const off = (at: number, want: number, by = TOLERANCE) =>
+  Math.abs(at - want) > by;
 
 /** What's off the frame, leaving out the rules the page is excused from. */
 export function frameProblems(
@@ -111,7 +120,7 @@ export function frameProblems(
     );
   };
 
-  const { header, footer, content, text } = frame;
+  const { header, footer, content, title, text } = frame;
   if (header) {
     side("header", "the header", "left", header.left, header.box);
     side("header", "the header", "right", header.right, header.box);
@@ -152,7 +161,14 @@ export function frameProblems(
       );
   } else add("footer", "the page has no footer");
 
-  if (off(text.size, TEXT) || off(text.line, LINE))
+  const size = frame.screen < MD ? TITLE_PHONE : TITLE;
+  if (!title) add("text", "the page has no title");
+  else if (off(title.size, size, TEXT_TOLERANCE))
+    add("text", `the title is ${title.size}px, not ${size}px`, title.box);
+  if (
+    off(text.size, TEXT, TEXT_TOLERANCE) ||
+    off(text.line, LINE, TEXT_TOLERANCE)
+  )
     add(
       "text",
       `body text is ${text.size}px on ${text.line}px lines, not ${TEXT}px on ${LINE}px`,
@@ -224,6 +240,13 @@ export async function frameOf(
       );
     };
 
+    /** Whether an element has words of its own, beside those of its parts. */
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
+    const hasWords = (el: Element) =>
+      [...el.childNodes].some(
+        (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+      );
+
     const root = document.documentElement;
     const body = getComputedStyle(document.body);
     const room = document.body.getBoundingClientRect().width;
@@ -248,6 +271,22 @@ export async function frameOf(
         el.getClientRects().length > 0 &&
         !el.closest('dialog, [role="dialog"]'),
     );
+
+    // ── The title ───────────────────────────────────────────────
+    // The one spacingOf measures from (e2e/spacing.ts).
+    const h1 = [...document.querySelectorAll("h1")].find(
+      (el) =>
+        shown(el, getComputedStyle(el)) &&
+        !el.closest('dialog, [role="dialog"]'),
+    );
+    /** As big as its biggest words: a part can have a size of its own. */
+    const titleOf = (el: Element) => {
+      const words = [el, ...el.querySelectorAll("*")].filter(hasWords);
+      const sizes = (words.length ? words : [el]).map((part) =>
+        px(getComputedStyle(part).fontSize),
+      );
+      return { size: Math.max(...sizes), box: boxOf(el) };
+    };
 
     // ── The content ─────────────────────────────────────────────
     // Its outermost things on show: words, controls, pictures and boxes you
@@ -293,9 +332,6 @@ export async function frameOf(
         }
         if (!shown(el, style)) continue;
         const box = boxOf(el);
-        const words = [...el.childNodes].some(
-          (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
-        );
         const band = box.w >= room - 1;
         const visible = drawn(style);
         // What's past the edges of a row that scrolls (chips on a phone, to
@@ -303,7 +339,12 @@ export async function frameOf(
         // it. So does a box that clips, unless it's a band.
         const scrolls = /auto|scroll/.test(style.overflowX);
         const holds = visible || style.overflowX !== "visible";
-        if (!words && !el.matches(things) && !scrolls && (band || !holds)) {
+        if (
+          !hasWords(el) &&
+          !el.matches(things) &&
+          !scrolls &&
+          (band || !holds)
+        ) {
           visit(el);
           continue;
         }
@@ -336,6 +377,7 @@ export async function frameOf(
         "#site-footer",
       ),
       content: left && right && top ? { left, right, top } : null,
+      title: h1 ? titleOf(h1) : null,
       text: { size: px(body.fontSize), line: px(body.lineHeight) },
     };
   });

@@ -34,8 +34,8 @@ What crew's partials give every project that imports them, unless its `.claude/t
   | `lead`                       | 18px         | tagline, intro paragraph under a page title                         | 400    |
   | `title-sm` (`h3`)            | 20px         | job and card titles, titles in lists, subsection headings           | 600    |
   | `title-md` (`h2`)            | 24px (20px)  | section headings; never smaller than the titles inside the section  | 600    |
-  | `title-lg` (`h1`)            | 36px (30px)  | page title, one per page, the same on every page                    | 700    |
-  | `display`                    | 48px (36px)  | the homepage name only (no markup default: set it in the module)    |        |
+  | `title-lg` (`h1`)            | 36px (30px)  | page title, one per page, the same on every page, the home page too | 700    |
+  | `display`                    | 48px (36px)  | big figures (a countdown, a count), set in a module; never a title  |        |
   | `input`                      | 16px         | `.form-control`, `.form-select` (typed text, so iPhones don't zoom) | 400    |
   | `icon-lg`                    | 32px         | icon glyphs only                                                    |        |
 
@@ -151,7 +151,7 @@ npm run ui:audit -- --project=mobile --project=mobile-dark --project=desktop
 UI_ROUTES=/offers npm run ui:audit   # one route (PowerShell: $env:UI_ROUTES="/offers"; ...)
 ```
 
-It writes `e2e-ui/<device>/report.md` and `report.json`, annotated screenshots (each finding outlined and numbered), and a frame table: the content's edges and the space above it, the header's and footer's height, the h1's size and position, the description line, the gap under the title, grid columns, buttons and the smallest tap target. A page outside the frame every site shares (`e2e/frame.ts`: side margins, the space above, the gap under the title, the header, the footer, body text) is a finding, by the same check as the gate's. It also reports the pages whose title, cards or grid aren't like the others', and names the ones with no gap under the title to measure. `FRAME_EXCEPTIONS` in `e2e/project.ts` is for a page that breaks one of those rules on purpose, rule by rule and with why, not for drift; one excused from `spacing` is left out of the comparison.
+It writes `e2e-ui/<device>/report.md` and `report.json`, annotated screenshots (each finding outlined and numbered), and a frame table: the content's edges and the space above it, the header's and footer's height, the h1's size and position, the description line, the gap under the title, grid columns, buttons and the smallest tap target. A page outside the frame every site shares (`e2e/frame.ts`: side margins, the space above, the gap under the title, the header, the footer, title size, body text) is a finding, by the same check as the gate's. It also reports the pages whose title, cards or grid aren't like the others', and names the ones with no gap under the title to measure. `FRAME_EXCEPTIONS` in `e2e/project.ts` is for a page that breaks one of those rules on purpose, rule by rule and with why, not for drift; one excused from `spacing` is left out of the comparison.
 
 `mobile-dark` is the phone in dark mode, added by `playwright.ui.config.ts` on every site that isn't always dark (there, every device already is). Contrast is measured in the mode the device is in, so run both.
 

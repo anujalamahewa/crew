@@ -16,11 +16,11 @@ This project's part of the `crew:bootstrap` skill (from the [crew](https://githu
 
 - `layout.tsx` wraps pages in `<main className="container <...>">`, loads Poppins and sets `data-bs-theme` before first paint (<how: a toggle, the system setting>).
 - `npm run lint:repo` (`scripts/repo/check-repo.mjs`) fails on a raw font size, a form field under 16px, a fixed theme colour, a raw hex, `motion.*`, a literal inline style, `!important` and a removed outline. `npm run lint:out` (`scripts/repo/check-out.mjs`) does the same after a build for Bootstrap JS and v4/deprecated classes in `out/`.
-- `npm run ui:audit` renders every screen and popup in the devices below, writes `e2e-ui/<device>/report.md` with screenshots and a table of each page's frame. `npm run frame:check`, in the gate, fails a page outside the frame every site shares. `FRAME_EXCEPTIONS` in `e2e/project.ts` lists the pages that leave the shared frame on purpose, which rules, and why (<e.g. "/map": no footer>).
+- `npm run ui:audit` renders every screen and popup in the devices below, writes `e2e-ui/<device>/report.md` with screenshots and a table of each page's frame. `npm run frame:check`, in the gate, fails a page outside the frame every site shares. `FRAME_EXCEPTIONS` in `e2e/project.ts` lists the pages that leave the shared frame on purpose, which rules, and why (<e.g. "/play": no header, a full-screen game>).
 
 ## Typography
 
-The shared scale. <Extra tokens, if any, e.g. a countdown figure token for the homepage only; crew already has `display` (48px, phone 36px) for a homepage name.>
+The shared scale. <Extra tokens, if any, e.g. a bigger figure for one page; crew already has `display` (48px, phone 36px) for figures like a countdown. Page titles are the plain `h1` everywhere.>
 
 ## Colours
 

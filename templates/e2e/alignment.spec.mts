@@ -238,9 +238,10 @@ const FRAMED = ({
   :root { --crew-page-width: standard; }
   * { box-sizing: border-box; margin: 0; }
   body { font: 14px/1.6 sans-serif; background: #f3f4f6; }
+  h1 { font-size: 30px; }
   .container { width: 100%; margin: 0 auto; padding: 0 12px; }
   @media (min-width: 576px) { .container { max-width: 540px; } }
-  @media (min-width: 768px) { .container { max-width: 720px; } }
+  @media (min-width: 768px) { .container { max-width: 720px; } h1 { font-size: 36px; } }
   @media (min-width: 992px) { .container { max-width: none; padding: 0 48px; } }
   @media (min-width: 1400px) { .container { max-width: min(1600px, 100% - 192px); } }
   .card { background: #fff; border: 1px solid #ccc; }
@@ -291,9 +292,24 @@ const OFF_FRAME: [string, Parameters<typeof FRAMED>[0], RegExp][] = [
     /^the header is 55px tall, not 61px/,
   ],
   [
+    "a bigger title",
+    { body: `<style>h1 { font-size: 48px; }</style>${PAGE}` },
+    /^the title is 48px, not (30|36)px$/,
+  ],
+  [
+    "a title with bigger words in it",
+    { body: `<style>h1 b { font-size: 48px; }</style><h1><b>Bills</b></h1>` },
+    /^the title is 48px, not (30|36)px$/,
+  ],
+  [
+    "a page with no title on show",
+    { body: `<h1 style="visibility: hidden">Bills</h1><p>What it's for.</p>` },
+    /^the page has no title$/,
+  ],
+  [
     "bigger body text",
-    { body: `<style>body { font-size: 16px; }</style>${PAGE}` },
-    /^body text is 16px on 25\.6px lines, not 14px on 22\.4px$/,
+    { body: `<style>body { font-size: 15px; }</style>${PAGE}` },
+    /^body text is 15px on 24px lines, not 14px on 22\.4px$/,
   ],
   ["a blank page", {}, /^nothing shows in <main>$/],
 ];
@@ -301,6 +317,12 @@ const OFF_FRAME: [string, Parameters<typeof FRAMED>[0], RegExp][] = [
 /** Pages in the frame, whatever they're made of. */
 const IN_FRAME: [string, Parameters<typeof FRAMED>[0]][] = [
   ["a title and a line", { body: PAGE }],
+  [
+    "a title with a small word in it",
+    {
+      body: `<h1 style="margin-bottom: 24px">Bills <small style="font-size: 14px">new</small></h1><p>What the page is for.</p>`,
+    },
+  ],
   [
     "a grid whose row sticks out by its gutters",
     {

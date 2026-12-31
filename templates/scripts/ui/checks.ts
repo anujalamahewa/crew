@@ -48,7 +48,7 @@ export type Issue = {
 
 /** A page's measurements, compared across the site. */
 type Measured = {
-  /** Its margins, title gap, bars and body text, held to crew's own numbers. */
+  /** Its margins, title, bars and body text, held to crew's own numbers. */
   frame: Frame;
   /** Where its title is, and its gaps; null without a title on show. */
   spacing: Spacing | null;
@@ -867,8 +867,8 @@ const mode = (values: number[]) => {
 
 /**
  * The pages whose title, description, gaps or grid aren't like the others': the
- * class of issue a review of one page can't see. Their margins and bars are in
- * their own findings, held against crew's numbers.
+ * class of issue a review of one page can't see. Their margins, bars and text
+ * sizes are in their own findings, held against crew's numbers.
  */
 export function comparePages(audits: PageAudit[]): string[] {
   const pages = audits.flatMap(({ screen, route, page }) =>
@@ -877,18 +877,16 @@ export function comparePages(audits: PageAudit[]): string[] {
   const deviations: string[] = [];
   if (pages.length < 2) return deviations;
 
-  for (const [key, label] of [
-    ["h1FontSize", "px h1"],
-    ["subtitleFontSize", "px subtitle"],
-  ] as const) {
-    const usual = mode(pages.map(({ page }) => page[key]).filter(Boolean));
-    for (const { screen, route, page } of pages) {
-      const value = page[key];
-      if (value > 0 && Math.abs(value - usual) > 1)
-        deviations.push(
-          `${screen} (${route}): ${value}${label} vs the site's ${usual}${label}`,
-        );
-    }
+  // A description line of another size than the rest have.
+  const subtitle = mode(
+    pages.map(({ page }) => page.subtitleFontSize).filter(Boolean),
+  );
+  for (const { screen, route, page } of pages) {
+    const size = page.subtitleFontSize;
+    if (size > 0 && Math.abs(size - subtitle) > 1)
+      deviations.push(
+        `${screen} (${route}): ${size}px subtitle vs the site's ${subtitle}px subtitle`,
+      );
   }
 
   // A title at another height, or a gap of another size, than the rest have.

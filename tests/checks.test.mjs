@@ -879,6 +879,7 @@ test("frame: every site's pages sit on the same edges", async () => {
     header: { left: 12, right: 390, box },
     footer: { left: 12, right: 390, box: { ...box, h: 91 } },
     content: { left: edge(12), right: edge(390), top: edge(24) },
+    title: { size: 30, box },
     titleGap: 24,
     text: { size: 14, line: 22.4 },
   };
@@ -907,6 +908,22 @@ test("frame: every site's pages sit on the same edges", async () => {
   ]);
   assert.deepEqual(said({ titleGap: 16 }, new Set(["spacing"])), []);
   assert.deepEqual(said({ titleGap: null }), []);
+  // The title's size: a phone's (on its side too) up to 768px, then the bigger
+  // one. A page that shows none is off, not skipped: it may still be loading.
+  const titled = (screen, size) =>
+    said({ screen, room: screen, title: size ? { size, box } : null }).filter(
+      (what) => what.includes("title"),
+    );
+  assert.deepEqual(titled(402, 36), ["the title is 36px, not 30px"]);
+  assert.deepEqual(titled(756, 30), []);
+  assert.deepEqual(titled(768, 36), []);
+  assert.deepEqual(titled(1920, 48), ["the title is 48px, not 36px"]);
+  assert.deepEqual(titled(402, null), ["the page has no title"]);
+  // Text has no rounding to allow for: a pixel is another size.
+  assert.deepEqual(titled(402, 31), ["the title is 31px, not 30px"]);
+  assert.deepEqual(said({ text: { size: 15, line: 24 } }), [
+    "body text is 15px on 24px lines, not 14px on 22.4px",
+  ]);
   // A site that never took crew's layout is off, not skipped.
   assert.match(said({ width: "" }).join(), /doesn't use crew's/);
   assert.deepEqual(frameLines(phone), {

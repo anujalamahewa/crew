@@ -90,11 +90,11 @@ export const DATA_SCREENS = new Set<string>([]);
 
 /**
  * Pages that leave the frame every page shares on purpose (e2e/frame.ts: side
- * margins, the space above the content, the header, the footer, body text; and
- * "spacing", the gap under the title, and the title's height and the cards'
- * gaps compared with the other pages'). Name only the rules the page breaks, and
- * say why: the rest are still checked.
- * e.g. [{ route: "/map", rules: ["footer"], why: "The map fills the screen" }]
+ * margins, the space above the content, the header, the footer; "text", the size
+ * of the title and the body text; and "spacing", the gap under the title, and how
+ * high up the title is and the cards' gaps compared with the other pages'). Name
+ * only the rules the page breaks, and say why: the rest are still checked.
+ * e.g. [{ route: "/play", rules: ["header"], why: "A full-screen game" }]
  */
 export const FRAME_EXCEPTIONS: FrameException[] = [];
 

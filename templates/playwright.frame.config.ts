@@ -1,6 +1,6 @@
 // The frame check's Playwright config: `npm run frame:check`, the last step of
 // `npm run check`. The same local server as playwright.config.ts, but only
-// e2e/frame.spec.mts: every page's side margins, title gap, bars and body text
+// e2e/frame.spec.mts: every page's side margins, title, bars and body text
 // against the ones every site shares, in a fraction of the full run's time.
 // Needs a build.
 // It downloads nothing: Playwright's own Chromium when it's installed, else the
