@@ -1,6 +1,7 @@
 // Whether a page sits in the frame every site shares: the same side margins for
 // the header, the content and the footer, the same space above the content and
-// under the title, the same bar heights, title size and body text. The numbers
+// under the title, the same bar heights, title size and body text, and a header
+// that stays on screen while the page scrolls. The numbers
 // are crew's own (src/styles/_crew-layout.scss, and _crew-rules.scss for text),
 // not the site's: compared only with its other pages, a site that is wrong
 // everywhere would pass. A page that differs on purpose says so in
@@ -24,6 +25,11 @@ const TITLE_GAP = 24;
 /** The header on one row, and on two where a phone's links need their own. */
 const HEADER = 61;
 const HEADER_TWO_ROWS = 105;
+/** What stays of it when the page scrolls: one row, or the links' row of two. */
+const STAYS = 61;
+const STAYS_OF_TWO_ROWS = 53;
+/** On a screen shorter than this (30em: a phone on its side) it scrolls away. */
+const SHORT = 480;
 /** The footer from md up, on one line or two. */
 const FOOTER = 61;
 /** The page's title (--font-size-title-lg): on phones, and from md up. */
@@ -46,12 +52,15 @@ type Bar = { left: number; right: number; box: Box };
 
 /** A page's frame as it was drawn, in CSS pixels. */
 export type Frame = {
-  /** The window's width, and the room in it beside a scrollbar. */
+  /** The window's width, the room in it beside a scrollbar, and its height. */
   screen: number;
   room: number;
+  height: number;
   /** "standard" or "narrow" (--crew-page-width); "" without crew's layout. */
   width: string;
   header: Bar | null;
+  /** How much of the header is on screen at the page's end; null: no scrolling. */
+  stays: number | null;
   footer: Bar | null;
   /** The content's outer edges, `top` from the top of <main>; null: a blank page. */
   content: { left: Edge; right: Edge; top: Edge } | null;
@@ -84,6 +93,16 @@ export function sidesAt({
 /** Whether a size or an edge isn't where it should be, rounding aside. */
 const off = (at: number, want: number, by = TOLERANCE) =>
   Math.abs(at - want) > by;
+
+/** Whether the header is nearer to a phone's two rows than to one. */
+const twoRows = ({ screen, header }: Pick<Frame, "screen" | "header">) =>
+  screen < MD && (header?.box.h ?? 0) > (HEADER + HEADER_TWO_ROWS) / 2;
+
+/** What should stay on screen of the header when the page scrolls. */
+const staysAt = (frame: Frame) => {
+  if (frame.height < SHORT) return 0;
+  return twoRows(frame) ? STAYS_OF_TWO_ROWS : STAYS;
+};
 
 /** What's off the frame, leaving out the rules the page is excused from. */
 export function frameProblems(
@@ -131,6 +150,15 @@ export function frameProblems(
         `the header is ${px(header.box.h)}px tall, not ${fits.join("px or ")}px`,
         header.box,
       );
+    const stays = staysAt(frame);
+    if (frame.stays !== null && off(frame.stays, stays)) {
+      const wrong = !stays
+        ? `the header stays on a screen only ${frame.height}px tall; it should scroll away`
+        : off(frame.stays, 0)
+          ? `${px(frame.stays)}px of the header stays on screen when the page scrolls, not ${stays}px`
+          : `the header scrolls away with the page; ${stays}px of it should stay on screen`;
+      add("header", wrong, header.box);
+    }
   } else add("header", "the page has no header");
 
   if (content) {
@@ -182,12 +210,7 @@ export function frameLines(frame: Frame): {
   horizontal: number[];
 } {
   const { left, right } = sidesAt(frame);
-  const bar = frame.header?.box.h ?? 0;
-  const header =
-    frame.screen < MD &&
-    Math.abs(bar - HEADER_TWO_ROWS) < Math.abs(bar - HEADER)
-      ? HEADER_TWO_ROWS
-      : HEADER;
+  const header = twoRows(frame) ? HEADER_TWO_ROWS : HEADER;
   return { vertical: [left, right], horizontal: [header, header + TOP] };
 }
 
@@ -271,6 +294,20 @@ export async function frameOf(
         el.getClientRects().length > 0 &&
         !el.closest('dialog, [role="dialog"]'),
     );
+    const headerBox = containers.find((el) => !el.closest("footer"));
+    /**
+     * How much of the header is still on screen at the end of the page, where
+     * one that doesn't stay is long gone. There and back at once, before the
+     * browser draws or tells the page that it scrolled.
+     */
+    const staysOf = (bar: Element | null | undefined) => {
+      const end = root.scrollHeight - window.innerHeight;
+      if (!bar || end < bar.getBoundingClientRect().height) return null;
+      window.scrollTo({ top: end, behavior: "instant" });
+      const { bottom } = bar.getBoundingClientRect();
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return Math.max(0, bottom);
+    };
 
     // ── The title ───────────────────────────────────────────────
     // The one spacingOf measures from (e2e/spacing.ts).
@@ -365,13 +402,12 @@ export async function frameOf(
     return {
       screen: window.innerWidth,
       room,
+      height: window.innerHeight,
       width: getComputedStyle(root)
         .getPropertyValue("--crew-page-width")
         .trim(),
-      header: barOf(
-        containers.find((el) => !el.closest("footer")),
-        ".navbar, header, nav",
-      ),
+      header: barOf(headerBox, ".navbar, header, nav"),
+      stays: staysOf(headerBox?.closest(".navbar, header, nav")),
       footer: barOf(
         containers.find((el) => el.closest("#site-footer")),
         "#site-footer",

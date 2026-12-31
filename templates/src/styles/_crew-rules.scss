@@ -252,6 +252,25 @@ h1,
   pointer-events: none;
 }
 
+// The header stays put while a page changes: the new page's at once, above
+// what fades, slides or glides past it.
+#site-header {
+  view-transition-name: site-header;
+}
+
+::view-transition-group(site-header) {
+  z-index: 100;
+  animation: none;
+}
+
+::view-transition-old(site-header) {
+  display: none;
+}
+
+::view-transition-new(site-header) {
+  animation: none;
+}
+
 // A shared element (src/components/morph/) glides to its place on the next
 // page while the rest cross-fades. Reduced motion: it only cross-fades.
 ::view-transition-group(.morph) {

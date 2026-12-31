@@ -14,6 +14,11 @@ $crew-page-width: standard !default;
   @error "$crew-page-width is standard or narrow, not #{$crew-page-width}";
 }
 
+// The widest window where the header's links have a row of their own under the
+// name (767.98px: phones), at the same width as in the site's own CSS that puts
+// them there. null: the header is one row everywhere. Set like the width above.
+$crew-header-two-rows: null !default;
+
 :root {
   // For the e2e tests: which of the two widths this site has.
   --crew-page-width: #{$crew-page-width};
@@ -94,15 +99,68 @@ html {
   }
 }
 
-// The header (a .navbar with py-2 and border-bottom) is 61px on every site: a
-// row tall enough to tap (44px), 8px above and below it, and the border. Where
-// the links take a row of their own on phones it's two rows, 105px. The name
-// holds the row open, so a header with no links or button is as tall.
+// The header (<nav id="site-header" class="navbar bg-body border-bottom py-2">
+// with a .container in it) is 61px on every site: a row tall enough to tap
+// (44px), 8px above and below it, and the border. Where the links take a row of
+// their own on phones it's two rows, 105px. The name holds the row open, so a
+// header with no links or button is as tall.
 .navbar-brand {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
   padding-block: 0;
+}
+
+// It stays at the top of the screen while the page scrolls, so the menu is
+// always in reach. Of two rows only the links' stays, 53px: the name's goes up
+// with the page. A screen too short to give that away (a phone on its side, a
+// page zoomed to 400%) scrolls all of it away, and paper has no use for it.
+// --header-stays is how much of the screen it keeps. A page's own bar sticks
+// under it with `top: var(--header-stays)`, never `top: 0`; and what the page
+// jumps to (a #link, the field with the focus) stops as far under it as a
+// page's title is. Not less: Next.js lines the next page's first element up
+// with this, and would leave the page scrolled by the difference.
+:root {
+  --header-stays: 0px;
+}
+
+html {
+  scroll-padding-top: calc(var(--header-stays) + var(--page-top));
+}
+
+// Staying or not, it's above a page's own bars (1020), so its account menu
+// opens over them, and below popups (1050 and up).
+#site-header {
+  position: relative;
+  z-index: $zindex-fixed;
+}
+
+@media screen and (min-height: 30em) {
+  :root {
+    --header-stays: calc(3.75rem + var(--bs-border-width));
+  }
+
+  #site-header {
+    position: sticky;
+    top: 0;
+  }
+
+  @if $crew-header-two-rows {
+    @media (max-width: $crew-header-two-rows) {
+      :root {
+        --header-stays: calc(3.25rem + var(--bs-border-width));
+      }
+
+      #site-header {
+        top: -3.25rem;
+
+        // Someone using a keyboard sees the name's row while it has the focus.
+        &:has(:focus-visible) {
+          top: 0;
+        }
+      }
+    }
+  }
 }
 
 // The footer (<footer id="site-footer" class="bg-body border-top text-center

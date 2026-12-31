@@ -875,8 +875,10 @@ test("frame: every site's pages sit on the same edges", async () => {
   const phone = {
     screen: 402,
     room: 402,
+    height: 681,
     width: "standard",
     header: { left: 12, right: 390, box },
+    stays: 61,
     footer: { left: 12, right: 390, box: { ...box, h: 91 } },
     content: { left: edge(12), right: edge(390), top: edge(24) },
     title: { size: 30, box },
@@ -887,12 +889,29 @@ test("frame: every site's pages sit on the same edges", async () => {
     frameProblems({ ...phone, ...more }, skip).map(({ what }) => what);
   assert.deepEqual(said({}), []);
   // The links on a row of their own; a pixel is rounding.
-  const rows = (h) => ({ header: { ...phone.header, box: { ...box, h } } });
-  assert.deepEqual(said(rows(105)), []);
+  const rows = (h, stays = 61) => ({
+    header: { ...phone.header, box: { ...box, h } },
+    stays,
+  });
+  assert.deepEqual(said(rows(105, 53)), []);
   assert.deepEqual(said(rows(62)), []);
   assert.deepEqual(said(rows(55)), [
     "the header is 55px tall, not 61px or 105px",
   ]);
+  // The header stays when the page scrolls: one row, or the links' row of two.
+  assert.deepEqual(said({ stays: 0 }), [
+    "the header scrolls away with the page; 61px of it should stay on screen",
+  ]);
+  assert.deepEqual(said(rows(105, 105)), [
+    "105px of the header stays on screen when the page scrolls, not 53px",
+  ]);
+  // A phone on its side hasn't the room, and a short page says nothing.
+  assert.deepEqual(said({ height: 352, stays: 0 }), []);
+  assert.deepEqual(said({ height: 352 }), [
+    "the header stays on a screen only 352px tall; it should scroll away",
+  ]);
+  assert.deepEqual(said({ stays: null }), []);
+  assert.deepEqual(said({ stays: 0 }, new Set(["header"])), []);
 
   const wide = { content: { ...phone.content, left: edge(20, "p.lead") } };
   assert.deepEqual(said(wide), [

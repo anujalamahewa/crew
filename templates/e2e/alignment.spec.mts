@@ -245,7 +245,8 @@ const FRAMED = ({
   @media (min-width: 992px) { .container { max-width: none; padding: 0 48px; } }
   @media (min-width: 1400px) { .container { max-width: min(1600px, 100% - 192px); } }
   .card { background: #fff; border: 1px solid #ccc; }
-</style><nav class="navbar" style="${bar}"><div ${nav}>Site</div></nav>
+  @media (min-height: 480px) { .navbar { position: sticky; top: 0; } }
+</style><nav id="site-header" class="navbar" style="${bar}"><div ${nav}>Site</div></nav>
 <main ${main}>${body}</main>
 <footer id="site-footer" style="${foot}"><div class="container">© Site</div></footer>`;
 
@@ -253,6 +254,8 @@ const FRAMED = ({
 const TITLED = (gap: number) =>
   `<h1>Bills</h1><p style="margin-bottom: ${gap}px">What the page is for.</p>`;
 const PAGE = TITLED(24);
+/** One that scrolls, on every screen. */
+const LONG = `${PAGE}<div style="height: 3000px"></div>`;
 
 /** Pages off the frame in one way, and what must be said of each. */
 const OFF_FRAME: [string, Parameters<typeof FRAMED>[0], RegExp][] = [
@@ -292,6 +295,13 @@ const OFF_FRAME: [string, Parameters<typeof FRAMED>[0], RegExp][] = [
     /^the header is 55px tall, not 61px/,
   ],
   [
+    "a header that leaves, or stays where there's no room for it",
+    {
+      body: `<style>.navbar { position: static !important; } @media (max-height: 479px) { .navbar { position: sticky !important; top: 0; } }</style>${LONG}`,
+    },
+    /^the header (scrolls away with the page; 61px of it should stay on screen|stays on a screen only \d+px tall; it should scroll away)$/,
+  ],
+  [
     "a bigger title",
     { body: `<style>h1 { font-size: 48px; }</style>${PAGE}` },
     /^the title is 48px, not (30|36)px$/,
@@ -317,6 +327,13 @@ const OFF_FRAME: [string, Parameters<typeof FRAMED>[0], RegExp][] = [
 /** Pages in the frame, whatever they're made of. */
 const IN_FRAME: [string, Parameters<typeof FRAMED>[0]][] = [
   ["a title and a line", { body: PAGE }],
+  ["a long page, its header staying", { body: LONG }],
+  [
+    "a phone's header of two rows, the links' staying",
+    {
+      body: `<style>@media (max-width: 767.98px) { .navbar { height: 105px !important; top: -52px !important; } }</style>${LONG}`,
+    },
+  ],
   [
     "a title with a small word in it",
     {
