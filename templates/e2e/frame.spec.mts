@@ -2,7 +2,9 @@
 // playwright.frame.config.ts): every screen (e2e/routes.ts) sits in the frame
 // every site shares (e2e/frame.ts), so a page with other margins, another gap
 // under its title, other bars or body text never ships. Each is opened once, as
-// SIGN_IN_AS, and resized to each of the project's devices (DEVICES in
+// SIGN_IN_AS and, on a site with a sign-in, once more as its visitors see it:
+// what's private shows them a sign-in, and what's public has no admin's tools.
+// It's then resized to each of the project's devices (DEVICES in
 // e2e/project.ts), a few at a time in the tabs of one browser: they share what
 // they load, so it takes seconds. What's off is drawn in e2e-failures/frame/
 // beside a page that isn't (e2e/failures.ts), except on CI, where nobody would
@@ -32,8 +34,12 @@ import { excused, spacingOf } from "./spacing";
 
 /** How many pages are open at once. */
 const TABS = 4;
-/** What a page gets to settle after a resize, in ms; while it's off, SETTLE. */
+/**
+ * What a page gets to settle after a resize, in ms. One that's off gets SETTLE
+ * at the first size and SOON at the next ones, where it has already landed.
+ */
 const MOMENT = 50;
+const SOON = 500;
 /** The most pages drawn: one wrong everywhere (a header) shows in any of them. */
 const PICTURES = 5;
 
@@ -49,6 +55,14 @@ const SIZES = DEVICES.flatMap(({ name = "", use }): Size[] => {
   ({ width, height }, i, all) =>
     all.findIndex((s) => s.width === width && s.height === height) === i,
 );
+
+/** Who opens the pages ("" is SIGN_IN_AS), and what they can open. */
+type Viewer = { who: string; context: BrowserContext; screens: Screen[] };
+
+/** A visitor's pages: each once, as its own tabs can be only the admin's. */
+const VISITED = SCREENS.filter(
+  ({ url }, i) => SCREENS.findIndex((other) => other.url === url) === i,
+).map(({ route, url, name }): Screen => ({ route, url, name }));
 
 /** A browser tab, and Chromium's own controls for it. */
 type Tab = { page: Page; chrome: CDPSession };
@@ -93,9 +107,10 @@ async function offAt(
   tab: Tab,
   { route }: Screen,
   size: Size,
+  settle: number,
 ): Promise<Off | null> {
   await resize(tab, size);
-  const until = Date.now() + SETTLE;
+  const until = Date.now() + settle;
   for (;;) {
     // oxlint-disable-next-line no-await-in-loop -- again while it's off
     await atTop(tab.page, MOMENT);
@@ -108,21 +123,25 @@ async function offAt(
 }
 
 /** A screen, what's off at each size, and why it couldn't be measured. */
-type Result = { screen: Screen; off: Off[]; error?: string };
+type Result = { viewer: Viewer; screen: Screen; off: Off[]; error?: string };
 
-async function measure(tab: Tab, screen: Screen): Promise<Result> {
+async function measure(
+  tab: Tab,
+  viewer: Viewer,
+  screen: Screen,
+): Promise<Result> {
   const off: Off[] = [];
   try {
     await openScreen(tab.page, screen);
     for (const size of SIZES) {
       // oxlint-disable-next-line no-await-in-loop -- one page, resized
-      const found = await offAt(tab, screen, size);
+      const found = await offAt(tab, screen, size, off.length ? SOON : SETTLE);
       if (found) off.push(found);
     }
-    return { screen, off };
+    return { viewer, screen, off };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return { screen, off, error: message.split("\n")[0] ?? "" };
+    return { viewer, screen, off, error: message.split("\n")[0] ?? "" };
   }
 }
 
@@ -130,8 +149,10 @@ async function measure(tab: Tab, screen: Screen): Promise<Result> {
  * What's wrong with a screen, a line for each thing: as it is at the first size
  * it's off, then the others (off there too, by as much or not).
  */
-function said({ screen, off, error }: Result): string[] {
-  const title = `${screen.url}${screen.tab ? ` (${screen.tab})` : ""}`;
+function said({ viewer, screen, off, error }: Result): string[] {
+  const title = [screen.url, screen.tab && `(${screen.tab})`, viewer.who]
+    .filter(Boolean)
+    .join(" ");
   const faults = new Map<string, { what: string; on: string[] }>();
   for (const { size, problems } of off)
     for (const { what } of problems) {
@@ -151,19 +172,19 @@ function said({ screen, off, error }: Result): string[] {
 
 /** Draws a screen at the first size it's off, beside one of the good ones. */
 async function draw(
-  tab: Tab,
   info: TestInfo,
-  { screen, off: [first] }: Result,
+  { viewer: { who, context }, screen, off: [first] }: Result,
   good: Screen[],
 ) {
   if (!first) return;
   const { size, frame, problems } = first;
+  const tab = await openTab(context);
   await openScreen(tab.page, screen);
   await resize(tab, size);
   await atTop(tab.page);
   await pictureFailure(tab.page, info, {
-    name: `${screen.name}-${size.device}`,
-    title: `${screen.name} on ${size.device}`,
+    name: `${screen.name}${who && "-signed-out"}-${size.device}`,
+    title: `${screen.name} on ${size.device}${who && `, ${who}`}`,
     problems: problems.map(({ what }) => what),
     marks: problems.flatMap(({ box }) => (box ? [box] : [])),
     frame,
@@ -178,9 +199,14 @@ async function draw(
       },
     })),
   });
+  await tab.page.close();
 }
 
-test("every page is in the frame", async ({ context, baseURL }, info) => {
+test("every page is in the frame", async ({
+  browser,
+  context,
+  baseURL,
+}, info) => {
   const pictures = join(
     info.project.testDir,
     "..",
@@ -188,39 +214,53 @@ test("every page is in the frame", async ({ context, baseURL }, info) => {
     info.project.name,
   );
   rmSync(pictures, { recursive: true, force: true });
-  if (SIGN_IN_AS)
+  const viewers: Viewer[] = [{ who: "", context, screens: SCREENS }];
+  if (SIGN_IN_AS) {
     await context.addCookies([
       { name: "session", value: sessionToken(SIGN_IN_AS), url: baseURL ?? "" },
     ]);
+    viewers.push({
+      who: "signed out",
+      context: await browser.newContext(),
+      screens: VISITED,
+    });
+  }
 
-  const queue = [...SCREENS];
   const results: Result[] = [];
-  await Promise.all(
-    Array.from({ length: Math.min(TABS, queue.length) }, async () => {
-      const tab = await openTab(context);
-      for (let screen = queue.shift(); screen; screen = queue.shift())
-        // oxlint-disable-next-line no-await-in-loop -- one at a time in a tab
-        results.push(await measure(tab, screen));
-      await tab.page.close();
-    }),
-  );
+  for (const viewer of viewers) {
+    const queue = [...viewer.screens];
+    // oxlint-disable-next-line no-await-in-loop -- TABS pages at a time, not twice that
+    await Promise.all(
+      Array.from({ length: Math.min(TABS, queue.length) }, async () => {
+        const tab = await openTab(viewer.context);
+        for (let screen = queue.shift(); screen; screen = queue.shift())
+          // oxlint-disable-next-line no-await-in-loop -- one at a time in a tab
+          results.push(await measure(tab, viewer, screen));
+        await tab.page.close();
+      }),
+    );
+  }
 
   const wrong = results.filter((result) => said(result).length);
   if (!wrong.length) {
     process.stdout.write(
-      `Frame: ${results.length} page(s) at ${SIZES.length} sizes, the same margins, title gap, bars and body text on each.\n`,
+      `Frame: ${SCREENS.length} page(s) at ${SIZES.length} sizes${SIGN_IN_AS ? ", signed in and signed out" : ""}: the same margins, title gap, bars and body text on each.\n`,
     );
     return;
   }
   if (!process.env.CI) {
     const good = results
       .filter((result) => !wrong.includes(result))
-      .map(({ screen }) => screen)
-      .filter(({ route }) => !excused(route, FRAME_EXCEPTIONS).size);
-    const tab = await openTab(context);
+      .filter(({ screen }) => !excused(screen.route, FRAME_EXCEPTIONS).size);
     for (const result of wrong.slice(0, PICTURES))
-      // oxlint-disable-next-line no-await-in-loop -- one tab, a page at a time
-      await draw(tab, info, result, good);
+      // oxlint-disable-next-line no-await-in-loop -- a page at a time
+      await draw(
+        info,
+        result,
+        good
+          .filter(({ viewer }) => viewer === result.viewer)
+          .map(({ screen }) => screen),
+      );
   }
   throw new Error(
     [
