@@ -7,8 +7,9 @@
 //   defined (TypeScript can't catch those: CSS Modules are typed as any key).
 // - Font sizes: in CSS Modules and inline styles, only the type scale's
 //   tokens (var(--font-size-*), from src/app/globals.scss) or inherit.
-// - Page width: only src/styles/_crew-rules.scss sets .container's width and
-//   side margins, so every site lines up the same way.
+// - The page's frame: only src/styles/_crew-layout.scss sets .container's width
+//   and side margins, and the space above and below a page (.page-space), so
+//   every site lines up the same way.
 // - Footer: a footer with the credit is centred, one line from 768px up and a
 //   line per part on phones, and its credit has no arrow or new tab.
 //
@@ -252,6 +253,7 @@ const UI_RULES = {
   clickable: "clickable-div",
   field: "small-field",
   width: "page-width",
+  space: "page-space",
   footer: "footer",
   easing: "raw-easing",
 };
@@ -389,6 +391,9 @@ const THEME_EXACT = new Set([
 ]);
 const theme = (token) => THEME_EXACT.has(token) || token.startsWith("text-bg-");
 
+/** Whether this site has crew's frame: without it, its theme is its own. */
+const frameFile = files.includes("src/styles/_crew-layout.scss");
+
 const reported = new Set();
 const uiReport = (key, file, text, index, message) => {
   const location = `${file}:${lineOf(text, index)}`;
@@ -461,6 +466,21 @@ for (const file of sources) {
         );
       }
     }
+    // A page's own space above or below it: .page-space is every site's.
+    const space = body.match(/(?<![\w-])p[tby]-(?:\w+-)?[0-5](?![\w-])/)?.[0];
+    if (
+      frameFile &&
+      space &&
+      /(?<![\w-])container(?![\w-])/.test(body) &&
+      !allowed(text, index, UI_RULES.space)
+    )
+      uiReport(
+        UI_RULES.space,
+        file,
+        text,
+        index,
+        `${space} on a .container; page-space gives every page the same space above and below (rule 6)`,
+      );
     // A template literal that builds the class (`text-bg-${tone}`) can't be
     // judged token by token, but the adaptive form is still wrong.
     if (/\btext-bg-\$\{/.test(body)) {
@@ -610,9 +630,9 @@ if (files.includes("src/styles/_crew-rules.scss")) {
   }
 }
 
-// The page's width and side margins (rule 6): crew's _crew-rules.scss sets them
+// The page's width and side margins (rule 6): crew's _crew-layout.scss sets them
 // for every project. A project without that file has its own theme.
-if (files.includes("src/styles/_crew-rules.scss")) {
+if (frameFile) {
   for (const file of files.filter((f) => /\.(css|scss)$/.test(f))) {
     if (file.startsWith("src/styles/_crew-")) continue;
     const text = readFileSync(join(root, file), "utf8");
@@ -627,7 +647,7 @@ if (files.includes("src/styles/_crew-rules.scss")) {
         file,
         text,
         index,
-        "sets the page's width or side margins; crew's _crew-rules.scss does that for every project (rule 6)",
+        "sets the page's width or side margins; crew's _crew-layout.scss does that for every project (rule 6)",
       );
     }
   }

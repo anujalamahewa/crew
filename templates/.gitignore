@@ -21,10 +21,12 @@ out/
 # A copy of the production database (npm run db:pull): personal data too.
 /database/downloads/
 
-# Playwright (npm run e2e) output. e2e/screenshots/ holds the look of the last
-# layout change on this machine (the baseline each run compares against); each
-# run's screenshots go to e2e-screenshots-latest/, a changed page's old copy to
-# e2e-screenshots-previous/ and the change in red to e2e-screenshots-diff/.
+# Playwright (npm run e2e) output. e2e-failures/ has the pictures of what failed.
+# e2e/screenshots/ holds the measurements of the last layout change on this
+# machine (the baseline each run compares against); each run's go to
+# e2e-screenshots-latest/, a changed page's old ones to e2e-screenshots-previous/
+# and what moved to e2e-screenshots-diff/ (with pictures: E2E_PICTURES=all).
+/e2e-failures/
 /e2e/screenshots/
 /e2e-screenshots-latest/
 /e2e-screenshots-previous/

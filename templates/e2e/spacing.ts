@@ -7,10 +7,11 @@
 // finds and writes e2e-screenshots-latest/spacing.json), and the UI audit does
 // it in its report (scripts/ui/checks.ts). It reports, never fails a test: a
 // page can differ on purpose, and FRAME_EXCEPTIONS in e2e/project.ts is where
-// to say so.
+// to say so (the rule "spacing").
 // Shared baseline from crew's templates: don't edit per project.
 
 import type { Page } from "@playwright/test";
+import type { FrameException, FrameRule } from "./types";
 
 /** A page's spacing, in CSS pixels, and what decides which titles are alike. */
 export type Spacing = {
@@ -39,13 +40,15 @@ export type SpacedScreen = {
 /** Sizes this close, in CSS pixels, are the same (rounding). */
 const TOLERANCE = 2;
 
-/** Whether a route is an exception or under it ("/map" covers "/map/place"). */
-export const isException = (route: string, exceptions: string[]) =>
-  exceptions.some(
-    (exception) =>
-      route === exception ||
-      (exception !== "/" &&
-        route.startsWith(`${exception.replace(/\/$/, "")}/`)),
+/** The frame rules a page is excused from (FRAME_EXCEPTIONS): that page only. */
+export const excused = (
+  route: string,
+  exceptions: FrameException[],
+): Set<FrameRule> =>
+  new Set(
+    exceptions
+      .filter((exception) => exception.route === route)
+      .flatMap((exception) => exception.rules),
   );
 
 /** Measures the page's spacing, or null when it has no title on show. */
@@ -105,6 +108,26 @@ export async function spacingOf(page: Page): Promise<Spacing | null> {
     };
 
     const main = h1.closest("main") ?? document.body;
+    const ground = getComputedStyle(document.body).backgroundColor;
+    /** A colour's red, green and blue; "" when it can't be seen. */
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
+    const paint = (colour: string) => {
+      const parts = colour.match(/[\d.]+/g) ?? [];
+      return parts.length > 3 && Number(parts[3]) === 0
+        ? ""
+        : parts.slice(0, 3).join();
+    };
+    /** Whether it's a box you can see (a panel): an edge, or its own ground. */
+    const boxed = (el: Element) => {
+      const s = getComputedStyle(el);
+      return (
+        s.backgroundImage !== "none" ||
+        !["", paint(ground)].includes(paint(s.backgroundColor)) ||
+        (s.borderTopStyle !== "none" &&
+          Number.parseFloat(s.borderTopWidth) > 0 &&
+          paint(s.borderTopColor) !== "")
+      );
+    };
     /** On show, and in the flow: not placed over the page. */
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
     const placed = (el: Element) => {
@@ -114,8 +137,9 @@ export async function spacingOf(page: Page): Promise<Spacing | null> {
       return false;
     };
 
-    // The first thing under the title: a card, words or a picture. Not a
-    // wrapper, whose own edge can be somewhere else (a row's negative margin).
+    // The first thing under the title: a card or another panel, words or a
+    // picture. Not a wrapper, whose own edge can be somewhere else (a row's
+    // negative margin).
     const header = h1.closest("header");
     let below: number | null = null;
     if (header) {
@@ -125,7 +149,8 @@ export async function spacingOf(page: Page): Promise<Spacing | null> {
         const words = [...el.childNodes].some(
           (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
         );
-        if (!words && !el.matches(`.card, ${media}, ${controls}`)) continue;
+        if (!words && !el.matches(`.card, ${media}, ${controls}`) && !boxed(el))
+          continue;
         const gap = el.getBoundingClientRect().top - bottom;
         if (gap < -1 || (below !== null && gap >= below)) continue;
         if (shown(el) && !placed(el)) below = gap;
@@ -133,17 +158,34 @@ export async function spacingOf(page: Page): Promise<Spacing | null> {
     }
 
     // Each card's gap to the next one beside it and the next one under it.
-    // Over 40px is another section, not a gap between cards.
+    // Over 40px is another section, not a gap between cards, and a card in a
+    // panel is only compared with the others in it.
+    const panelOf = (el: Element) => {
+      let panel = el.parentElement;
+      while (panel && panel !== main && !boxed(panel))
+        panel = panel.parentElement;
+      return panel;
+    };
     const cards = [...main.querySelectorAll(".card")]
       .filter((el) => !el.parentElement?.closest(".card"))
       .filter((el) => shown(el) && !placed(el))
-      .map((el) => el.getBoundingClientRect());
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+          left: r.left,
+          panel: panelOf(el),
+        };
+      });
     const gaps = new Map<number, number>();
     for (const a of cards) {
-      const beside = cards
+      const others = cards.filter((b) => b.panel === a.panel);
+      const beside = others
         .filter((b) => Math.abs(b.top - a.top) <= 2 && b.left >= a.right)
         .map((b) => b.left - a.right);
-      const under = cards
+      const under = others
         .filter((b) => b.top >= a.bottom && b.left < a.right)
         .filter((b) => b.right > a.left)
         .map((b) => b.top - a.bottom);
@@ -204,14 +246,9 @@ function differences(
  * compared with those like it: with nothing above them, under the same thing
  * (a Back button), or centred. The gaps are compared across every page.
  */
-export function compareSpacing(
-  screens: SpacedScreen[],
-  exceptions: string[] = [],
-): string[] {
+export function compareSpacing(screens: SpacedScreen[]): string[] {
   const pages = screens.flatMap((page) =>
-    page.spacing && !isException(page.route, exceptions)
-      ? [{ page, spacing: page.spacing }]
-      : [],
+    page.spacing ? [{ page, spacing: page.spacing }] : [],
   );
 
   const titles = new Map<string, { like: string; measured: Measured[] }>();

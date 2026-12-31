@@ -1,29 +1,27 @@
 // Every screen (e2e/routes.ts) in a real browser, signed in as SIGN_IN_AS
-// (e2e/project.ts), passing e2e/checks.ts: no console errors, uncaught
-// exceptions or failed requests, no sideways scrolling, nothing too small to
-// tap, no broken images. A full-page screenshot is taken first, kept as
-// e2e/screenshots.ts says: replaced only when the layout changed. Tap
-// targets under 44 px are noted on the test, not failed. The popups are in
-// e2e/popups.spec.mts.
+// (e2e/project.ts), passing e2e/checks.ts and e2e/frame.ts: no console errors,
+// uncaught exceptions or failed requests, no sideways scrolling, nothing too
+// small to tap, no broken images, and the edges, bars and body text every site
+// shares. One that fails is drawn beside a page with nothing wrong
+// (e2e/failures.ts); each one's measurements are kept as e2e/screenshots.ts
+// says. Tap targets under 44 px are noted on the test, not failed. The popups
+// are in e2e/popups.spec.mts.
 // Shared baseline from crew's templates: don't edit per project.
 
 import { expect, test } from "@playwright/test";
-import {
-  imageProblems,
-  layoutProblems,
-  loadImages,
-  TAP_AIM,
-  watchErrors,
-} from "./checks";
+import { TAP_AIM } from "./checks";
+import { clearFailure, type Other, pictureFailure } from "./failures";
+import { type Found, inspectScreen } from "./inspect";
 import {
   BEFORE_SCREENSHOT,
   DATA_SCREENS,
-  EXPECTED_FAILURES,
+  FRAME_EXCEPTIONS,
   SIGN_IN_AS,
 } from "./project";
 import { SCREENS } from "./routes";
-import { keepScreenshot } from "./screenshots";
+import { keepPage } from "./screenshots";
 import { sessionToken } from "./server";
+import { excused } from "./spacing";
 
 // A cold server's first pages (about 20 s), then up to 15 s for the network to go quiet
 // and 10 s for images.
@@ -36,29 +34,36 @@ test.beforeEach(async ({ context, baseURL }) => {
     ]);
 });
 
+/** Pages that could stand beside a failing one: those with the usual frame. */
+const EXAMPLES = SCREENS.filter(
+  ({ route }) => !excused(route, FRAME_EXCEPTIONS).size,
+).map((screen): Other => ({
+  name: screen.name,
+  open: async (page) => {
+    const { errors, problems } = await inspectScreen(page, screen);
+    return [...errors, ...problems];
+  },
+}));
+
 for (const screen of SCREENS) {
   test(`${screen.name} loads`, async ({ page }, info) => {
-    const errors = watchErrors(page, EXPECTED_FAILURES[screen.route]);
-
-    await page.goto(screen.url, { waitUntil: "domcontentloaded" });
-    await page
-      .waitForLoadState("networkidle", { timeout: 15_000 })
-      .catch(() => undefined);
-    if (screen.tab) {
-      await page.getByRole("tab", { name: screen.tab }).click();
-      await page
-        .waitForLoadState("networkidle", { timeout: 10_000 })
-        .catch(() => undefined);
+    const { name } = screen;
+    let found: Found;
+    try {
+      found = await inspectScreen(page, screen);
+      if (BEFORE_SCREENSHOT) await BEFORE_SCREENSHOT(page);
+    } catch (err) {
+      // It didn't open, or isn't the page it should be: draw what's there.
+      const problems = [err instanceof Error ? err.message : String(err)];
+      await pictureFailure(page, info, { name, problems, others: [] });
+      throw err;
     }
-    await page.evaluate(() => document.fonts.ready);
-    await loadImages(page);
-    const images = await imageProblems(page);
-    const { problems, small } = await layoutProblems(page);
-    problems.push(...images.problems);
-    if (images.slow.length)
+
+    const { layout, marks, slow, small } = found;
+    if (slow.length)
       info.annotations.push({
         type: "slow images",
-        description: images.slow.join(" "),
+        description: slow.join(" "),
       });
     if (small.length)
       info.annotations.push({
@@ -66,14 +71,26 @@ for (const screen of SCREENS) {
         description: small.join("; "),
       });
 
-    // At the top, as a visitor first sees it, whatever the page scrolled to
-    // itself (a calendar opening on this month).
-    await page.evaluate(() => window.scrollTo(0, 0));
-    if (BEFORE_SCREENSHOT) await BEFORE_SCREENSHOT(page);
-    await keepScreenshot(page, info, screen.name, {
-      fullPage: true,
-      data: DATA_SCREENS.has(screen.name),
-    });
+    // Copies: what follows can't add to what the page did.
+    const errors = [...found.errors];
+    const problems = [...found.problems];
+    const wrong = [...errors, ...problems];
+    if (wrong.length)
+      await pictureFailure(page, info, {
+        name,
+        problems: wrong,
+        marks,
+        frame: layout.frame ?? null,
+        others: EXAMPLES.filter((other) => other.name !== name),
+      });
+    else clearFailure(info, name);
+    await keepPage(
+      page,
+      info,
+      name,
+      { ...layout, problems: wrong },
+      { fullPage: true, data: DATA_SCREENS.has(name) },
+    );
 
     expect.soft(errors).toEqual([]);
     expect(problems).toEqual([]);

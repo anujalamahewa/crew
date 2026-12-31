@@ -5,27 +5,30 @@
 // If something already answers on PORT, a public site (SIGN_IN_AS null) uses
 // it and leaves it running; a site with sign-in stops with an error instead,
 // as that server doesn't know this run's E2E_SECRET.
-// After the run (passed or failed), each device's screenshots are merged into
-// one image, e2e-screenshots-latest/<device>.png (e2e/flow.ts), and the
-// pages' spacing is compared with each other's: a title at another height or a
-// gap of another size is printed and listed in
-// e2e-screenshots-latest/spacing.json (e2e/spacing.ts). The UI audit shares
-// this setup but takes no such screenshots, so it gets neither here.
+// After the run (passed or failed), the pages' spacing is compared with each
+// other's: a title at another height or a gap of another size is printed and
+// listed in e2e-screenshots-latest/spacing.json (e2e/spacing.ts). The pictures
+// of what failed are listed (e2e/failures.ts), and with E2E_PICTURES=all each
+// device's screenshots are merged into one image,
+// e2e-screenshots-latest/<device>.png (e2e/flow.ts). The UI audit shares this
+// setup but measures for itself, so it gets none of these here.
 // Shared baseline from crew's templates: don't edit per project.
 
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import type { FullConfig } from "@playwright/test";
 import { buildFlowStrips } from "./flow";
 import type { Layout } from "./layout";
-import * as project from "./project";
+import { FRAME_EXCEPTIONS, PORT, SERVER, SIGN_IN_AS } from "./project";
 import { SCREENS } from "./routes";
 import { answers, startServer, stopServer } from "./server";
-import { compareSpacing, type SpacedScreen } from "./spacing";
-
-const { PORT, SERVER, SIGN_IN_AS } = project;
-const FRAME_EXCEPTIONS: string[] =
-  (project as { FRAME_EXCEPTIONS?: string[] }).FRAME_EXCEPTIONS ?? [];
+import { compareSpacing, excused, type SpacedScreen } from "./spacing";
 
 /** Merges the run's screenshots; a failure is reported, not thrown. */
 async function flowStrips(config: FullConfig, since: number) {
@@ -47,6 +50,8 @@ function pageSpacing(config: FullConfig, since: number) {
     const report: Record<string, string[]> = {};
     for (const { name: device } of config.projects) {
       const screens = SCREENS.flatMap(({ name, route }): SpacedScreen[] => {
+        // Its title or gaps differ on purpose.
+        if (excused(route, FRAME_EXCEPTIONS).has("spacing")) return [];
         const file = join(latest, device, `${name}.layout.json`);
         // A second's slack for file systems that round modification times.
         if (!existsSync(file) || statSync(file).mtimeMs < since - 1000)
@@ -54,8 +59,7 @@ function pageSpacing(config: FullConfig, since: number) {
         const { spacing } = JSON.parse(readFileSync(file, "utf8")) as Layout;
         return [{ screen: name, route, spacing: spacing ?? null }];
       });
-      if (screens.length)
-        report[device] = compareSpacing(screens, FRAME_EXCEPTIONS);
+      if (screens.length) report[device] = compareSpacing(screens);
     }
     if (!Object.keys(report).length) return;
     writeFileSync(
@@ -75,9 +79,25 @@ function pageSpacing(config: FullConfig, since: number) {
   }
 }
 
+/** Says where the pictures of what failed are. */
+function failurePictures(config: FullConfig, since: number) {
+  const root = config.configFile ? dirname(config.configFile) : process.cwd();
+  const found = config.projects.flatMap(({ name: device }) => {
+    const folder = join(root, "e2e-failures", device);
+    if (!existsSync(folder)) return [];
+    return readdirSync(folder)
+      .filter((file) => file.endsWith(".png") && !file.endsWith("-plain.png"))
+      .filter((file) => statSync(join(folder, file)).mtimeMs >= since - 1000)
+      .map((file) => `  e2e-failures/${device}/${file}`);
+  });
+  if (found.length)
+    console.warn(`What failed, drawn (${found.length}):\n${found.join("\n")}`);
+}
+
 /** What follows every run, passed or failed. */
 async function afterRun(config: FullConfig, since: number) {
   pageSpacing(config, since);
+  failurePictures(config, since);
   await flowStrips(config, since);
 }
 

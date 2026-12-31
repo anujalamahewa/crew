@@ -12,12 +12,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ElementHandle, Locator, Page } from "@playwright/test";
-import {
-  compareSpacing,
-  isException,
-  type Spacing,
-  spacingOf,
-} from "../../e2e/spacing";
+import { compareSpacing, type Spacing, spacingOf } from "../../e2e/spacing";
 
 export type Severity = "blocking" | "should-fix" | "decision" | "note";
 
@@ -368,17 +363,44 @@ export async function auditPage(
           columns.map((el) => Math.round(el.getBoundingClientRect().left)),
         );
         gridColumns = lefts.size;
-        if (gridColumns > 1 && columns.length > 1) {
-          const heights = columns.map(
-            (el) => el.getBoundingClientRect().height,
-          );
+      }
+
+      // ── Card heights ────────────────────────────────────────────
+      // In every grid, each card against the ones beside it: a second row
+      // taller than the first is fine. Cards of different widths (a page and
+      // its sidebar) aren't a row of the same thing.
+      /** An item's one card: itself, or the only one in it. */
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
+      const cardOf = (item: Element) => {
+        if (item.matches(".card")) return item;
+        const cards = [...item.querySelectorAll(".card")].filter(
+          (card) => !card.parentElement?.closest(".card"),
+        );
+        return cards.length === 1 ? cards[0] : undefined;
+      };
+      for (const grid of scope.querySelectorAll("*")) {
+        if (issues.filter((i) => i.category === "grid").length >= 20) break;
+        if (!grid.matches(".row") && getComputedStyle(grid).display !== "grid")
+          continue;
+        const rows = new Map<number, Element[]>();
+        for (const item of grid.children) {
+          const card = shown(item) ? cardOf(item) : undefined;
+          if (!card) continue;
+          const top = Math.round(item.getBoundingClientRect().top);
+          rows.set(top, [...(rows.get(top) ?? []), card]);
+        }
+        for (const cards of rows.values()) {
+          const rects = cards.map((el) => el.getBoundingClientRect());
+          const widths = rects.map(({ width }) => width);
+          if (Math.max(...widths) - Math.min(...widths) > 2) continue;
+          const heights = rects.map(({ height }) => height);
           const min = Math.min(...heights);
           const max = Math.max(...heights);
-          if (max - min > 4 && max > 0)
+          if (max - min > 4)
             add(
               "grid",
-              row,
-              `columns in one row differ in height (${Math.round(min)}px to ${Math.round(max)}px); cards should match`,
+              cards[heights.indexOf(min)] ?? grid,
+              `cards side by side are ${Math.round(min)}px to ${Math.round(max)}px tall; a row's cards should match`,
               "decision",
             );
         }
@@ -740,13 +762,11 @@ const mode = (values: number[]) => {
  * that don't line up: the class of issue a review of one page can't see
  * ("the map is 720px wide while every other page is 1232px").
  */
-export function compareFrames(
-  audits: PageAudit[],
-  exceptions: string[] = [],
-): { deviations: string[]; frames: PageAudit[] } {
-  const frames = audits.filter(
-    (audit) => audit.frame && !isException(audit.route, exceptions),
-  );
+export function compareFrames(audits: PageAudit[]): {
+  deviations: string[];
+  frames: PageAudit[];
+} {
+  const frames = audits.filter((audit) => audit.frame);
   const deviations: string[] = [];
   if (frames.length < 2) return { deviations, frames: audits };
 

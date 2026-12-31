@@ -55,7 +55,7 @@ After the plugin is installed, `node .claude/hooks/check-crew.mjs --sync` copies
 
 Then fill the starters by hand (the hook never copies them):
 
-- **`e2e/project.ts`** (copied with the e2e group): `PORT`, `DEVICES`, `SIGN_IN_AS` (an admin who sees every page, or null), `BINDINGS` for the test server, `SERVER` when the project needs its own, `QUERIES` (a query that is a screen, and an example path for each dynamic route), `TABS`, `DATA_SCREENS` (live data, logs, maps, countdowns), `EXPECTED_FAILURES`, `BEFORE_SCREENSHOT`, `POPUPS`.
+- **`e2e/project.ts`** (copied with the e2e group): `PORT`, `DEVICES`, `SIGN_IN_AS` (an admin who sees every page, or null), `BINDINGS` for the test server, `SERVER` when the project needs its own, `QUERIES` (a query that is a screen, and an example path for each dynamic route), `TABS`, `DATA_SCREENS` (live data, logs, maps, countdowns), `FRAME_EXCEPTIONS` (a page that leaves the shared frame on purpose, which rules, why), `EXPECTED_FAILURES`, `BEFORE_SCREENSHOT`, `POPUPS`.
 - **`scripts/db/pull.json`**: `database` (the `database_name` in `wrangler.toml`), `tablePrefix` for a shared database (e.g. `ashani_`), and the R2 `files` queries; `[]` when there's no database or no files.
 - **`.claude/theme.md`** from `skills/bootstrap/theme-template.md`: the project's values, components, motion and allowed exceptions. It wins over the bootstrap skill; keep it in step with `globals.scss`. If the project uses the starter page header, copy `templates/src/components/page-header/` (both files) into `src/components/page-header/` and add `<PageHeader>` under **Components**; the hook never syncs it, so it belongs to the project.
 - **The icons:** `src/app/icon.svg`, and `src/app/apple-icon.png` for the iPhone home screen (180 × 180, no transparency, the background filling the square), with a short `metadata.appleWebApp.title` (rule 12 of the bootstrap skill).
@@ -102,7 +102,7 @@ Dependencies: Next 16, React 19, TypeScript, `bootstrap` `~5.3`, `motion`, `sass
 
 - `knip.jsonc`: `entry` includes `scripts/*/*.mjs`, `e2e/**/*.spec.mts`, `scripts/ui/**/*.spec.mts` and (when present) `src/lib/sign-in/*.ts` and `src/components/motion/presets.ts`; `project` covers `src/**/*.{ts,tsx,scss,sass}`, `scripts/**/*.mjs`, `e2e/**/*.{ts,mts}`, `scripts/ui/**/*.mts`; `ignoreDependencies` includes `wrangler` when `e2e/server.ts` runs it by path and `@axe-core/playwright` when it is optional; `ignoreExportsUsedInFile: true`. Add a worker folder's entry if the project has one.
 - `tsconfig.json`: strict, the `@/*` path, and `include` covers `src`, `e2e` types and `worker-configuration.d.ts` where a binding is used. A `tsconfig.scripts.json` for `.mjs` scripts when the main config doesn't check them.
-- `.gitignore`: the starter's lines (`.env*`, `.dev.vars`, `out/`, `.next`, `.wrangler`, generated types, `database/downloads/`, `database/seeds/`, the four screenshot folders, `preview/`, `e2e-ui/`). Keep a generated type file that the project commits on purpose out of the ignore.
+- `.gitignore`: the starter's lines (`.env*`, `.dev.vars`, `out/`, `.next`, `.wrangler`, generated types, `database/downloads/`, `database/seeds/`, `e2e-failures/` and the four screenshot folders, `preview/`, `e2e-ui/`). Keep a generated type file that the project commits on purpose out of the ignore.
 - `next.config.ts`: `output: "export"` in production, the dev-only `/api` rewrite to `dev:api`, `images.unoptimized: true` (or a custom loader), and the Bootstrap 5.3 Sass deprecation allowances. Don't put `headers`, `redirects` or `rewrites` in the production config: a static export doesn't support them.
 
 ## 6. Write CLAUDE.md
@@ -125,7 +125,7 @@ Keep it current: a changed port, gate, route or access rule is a `CLAUDE.md` cha
 
 1. `npm install`, `npm run format`, then `npm run check`. Fix what fails; a warning fails oxlint.
 2. `npm run build`, then `npm run lint:out` and (when the project has a CSP) `npm run csp:check`, then `npm run smoke`: every page answers, one `<h1>`, JSON-LD parses, `_headers` is served, and the built HTML is free of Bootstrap JS and deprecated classes.
-3. Install Playwright once (`npx playwright install webkit chromium`) and run `npm run e2e` and `npm run ui:audit` **only when the user asks**: they pull local data, take screenshots and write `e2e-ui/`. Read the audit's `e2e-ui/<device>/report.md` and annotated screenshots, not just the exit code.
+3. Install Playwright once (`npx playwright install webkit chromium`) and run `npm run e2e` and `npm run ui:audit` **only when the user asks**: they pull local data, write `e2e-failures/` (what failed, drawn) and `e2e-ui/`. Read the audit's `e2e-ui/<device>/report.md` and annotated screenshots, not just the exit code.
 4. Commit and push. Watch the first CI run; it is the real proof that the gate, the deploy and the secrets are set up.
 5. Open the live site on a phone: the home page, a private page signed out, a write, and the console. Check the served headers (`curl -sI`) for HSTS, CSP and `nosniff`.
 

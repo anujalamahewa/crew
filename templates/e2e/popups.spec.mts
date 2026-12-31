@@ -1,9 +1,9 @@
 // Every kind of popup (POPUPS in e2e/project.ts), opened in a real browser
-// as SIGN_IN_AS, with a screenshot of the screen to review how it looks on
-// each device: the popup at the bottom on phones, centred on wider screens
-// (and on its side, phones and iPads: the -landscape projects). A popup is
-// only opened, never saved, so the database doesn't change. The screenshots
-// are kept like the pages' (e2e/screenshots.ts) as popup-<name>.png.
+// as SIGN_IN_AS, on each device: centred on every one (and on its side, phones
+// and iPads: the -landscape projects). A popup is only opened, never saved, so
+// the database doesn't change. Its measurements are kept like the pages'
+// (e2e/screenshots.ts) as popup-<name>, and one that fails is drawn beside one
+// with nothing wrong (e2e/failures.ts).
 // A popup is opened by e2e/popups.ts (the UI audit uses the same helpers).
 // Each passes the checks in e2e/checks.ts: no console errors, uncaught
 // exceptions or failed requests, the popup and its buttons on screen, nothing
@@ -18,10 +18,12 @@
 // Shared baseline from crew's templates: don't edit per project.
 
 import { expect, test } from "@playwright/test";
-import { layoutProblems, popupProblems, TAP_AIM, watchErrors } from "./checks";
-import { closePopup, openPopup, popupApplies } from "./popups";
+import { TAP_AIM } from "./checks";
+import { clearFailure, type Other, pictureFailure } from "./failures";
+import { inspectPopup } from "./inspect";
+import { closePopup, popupApplies } from "./popups";
 import { POPUPS, SIGN_IN_AS } from "./project";
-import { keepScreenshot } from "./screenshots";
+import { keepPage } from "./screenshots";
 import { sessionToken } from "./server";
 
 for (const popup of POPUPS) {
@@ -35,26 +37,60 @@ for (const popup of POPUPS) {
         },
       ]);
     }
-    const errors = watchErrors(page);
+    const width = page.viewportSize()?.width ?? 768;
+    test.skip(!popupApplies(popup, width), "not on this device");
 
-    test.skip(
-      !popupApplies(popup, page.viewportSize()?.width ?? 768),
-      "not on this device",
-    );
-    const dialog = await openPopup(page, popup);
-    if (!dialog) {
+    const name = `popup-${popup.name}`;
+    let found: Awaited<ReturnType<typeof inspectPopup>>;
+    try {
+      found = await inspectPopup(page, popup);
+    } catch (err) {
+      // Its button is gone, or it never opened: draw what's there.
+      const problems = [err instanceof Error ? err.message : String(err)];
+      await pictureFailure(page, info, {
+        name,
+        problems,
+        popup: true,
+        others: [],
+      });
+      throw err;
+    }
+    if (!found) {
       test.skip(true, `no trigger button: needs ${popup.needs}`);
       return;
     }
 
-    const { problems, small } = await layoutProblems(page, dialog);
-    problems.push(...(await popupProblems(dialog)));
+    const { dialog, layout, marks, small } = found;
     if (small.length)
       info.annotations.push({
         type: `under ${TAP_AIM}px`,
         description: small.join("; "),
       });
-    await keepScreenshot(page, info, `popup-${popup.name}`);
+    // Copies: what follows can't add to what the popup did.
+    const errors = [...found.errors];
+    const problems = [...found.problems];
+    const wrong = [...errors, ...problems];
+    if (wrong.length)
+      await pictureFailure(page, info, {
+        name,
+        problems: wrong,
+        marks,
+        popup: true,
+        others: POPUPS.filter(
+          (other) =>
+            other !== popup &&
+            popupApplies(other, width) &&
+            !other.signedOut === !popup.signedOut,
+        ).map((other): Other => ({
+          name: `popup-${other.name}`,
+          open: async (tab) => {
+            const it = await inspectPopup(tab, other);
+            return it ? [...it.errors, ...it.problems] : ["nothing to open"];
+          },
+        })),
+      });
+    else clearFailure(info, name);
+    await keepPage(page, info, name, { ...layout, problems: wrong });
 
     await closePopup(dialog);
     expect.soft(errors).toEqual([]);

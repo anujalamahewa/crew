@@ -67,7 +67,7 @@ Unless `CLAUDE.md` says to use branches or pull requests, work on `main` and pus
 
 1. `git branch --show-current`. If not on `main`: commit there, `git checkout main`, `git merge <branch>` (stop on conflict), run the gate again.
 2. `node .claude/hooks/check-crew.mjs`. If it reports drift, stop and tell the user to run `npm run update:crew` and review the diff; don't commit the project's copies as they are.
-3. `git status`, `git diff --stat`, `git diff HEAD --check`. Never commit `.env*`, `.dev.vars`, `.wrangler/`, `out/`, `.next/`, `e2e-screenshots-*`, anything `CLAUDE.md` says not to commit, or secrets. Leave out stray files and mention them.
+3. `git status`, `git diff --stat`, `git diff HEAD --check`. Never commit `.env*`, `.dev.vars`, `.wrangler/`, `out/`, `.next/`, `e2e-failures/`, `e2e-screenshots-*`, anything `CLAUDE.md` says not to commit, or secrets. Leave out stray files and mention them.
 4. Stage by name. Commit with a short summary line in the style of `git log --oneline`, plus the session's attribution trailer. Never `--no-verify`. If a pre-commit or pre-push identity hook stops you, fix the identity as the hook says, or stop and ask: never set `ALLOW_OTHER_IDENTITY=1` unless the user explicitly confirms it for that command.
 5. `git fetch origin`. If behind, `git pull --rebase origin main` and run the gate again (stop on conflict).
 6. `git push origin main`. Never force-push.

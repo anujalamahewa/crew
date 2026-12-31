@@ -2,9 +2,10 @@
 // wrangler pages dev on the built out/ folder with local D1 and R2, never
 // production. Needs `npm run build` first. Run: npm run e2e, or one device:
 // npm run e2e -- --project=mobile (the devices are DEVICES in e2e/project.ts).
-// Screenshots go to e2e-screenshots-latest/<device>/; one replaces the kept
-// e2e/screenshots/<device>/ copy (gitignored) only when the layout changed
-// (see e2e/screenshots.ts). The crew:screenshots agent compares them.
+// Each page's measurements go to e2e-screenshots-latest/<device>/, and what
+// failed is drawn in e2e-failures/<device>/ beside a page with nothing wrong
+// (e2e/failures.ts). Every page's picture: E2E_PICTURES=all
+// (e2e/screenshots.ts). The crew:screenshots agent reads them.
 // Shared baseline from crew's templates: project settings are in
 // e2e/project.ts.
 
@@ -15,6 +16,8 @@ import { DEVICES, PORT } from "./e2e/project";
 // One SESSION_SECRET for the server (e2e/global-setup.mts) and the test
 // workers, which inherit it from here.
 process.env.E2E_SECRET ??= `e2e-${randomUUID()}`;
+// When this run began, for the workers: which measurements are its own.
+process.env.E2E_STARTED ??= String(Date.now());
 
 export default defineConfig({
   testDir: "e2e",

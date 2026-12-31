@@ -16,7 +16,7 @@ This project's part of the `crew:bootstrap` skill (from the [crew](https://githu
 
 - `layout.tsx` wraps pages in `<main className="container <...>">`, loads Poppins and sets `data-bs-theme` before first paint (<how: a toggle, the system setting>).
 - `npm run lint:repo` (`scripts/repo/check-repo.mjs`) fails on a raw font size, a form field under 16px, a fixed theme colour, a raw hex, `motion.*`, a literal inline style, `!important` and a removed outline. `npm run lint:out` (`scripts/repo/check-out.mjs`) does the same after a build for Bootstrap JS and v4/deprecated classes in `out/`.
-- `npm run ui:audit` renders every screen and popup in the devices below, writes `e2e-ui/<device>/report.md` with screenshots and a cross-page frame table. `FRAME_EXCEPTIONS` in `e2e/project.ts` lists pages with their own layout (<e.g. "/", "/map">).
+- `npm run ui:audit` renders every screen and popup in the devices below, writes `e2e-ui/<device>/report.md` with screenshots and a cross-page frame table. `FRAME_EXCEPTIONS` in `e2e/project.ts` lists the pages that leave the shared frame on purpose, which rules, and why (<e.g. "/map": no footer>).
 
 ## Typography
 
@@ -38,7 +38,7 @@ Hover, active and focus colours are derived from these by Bootstrap. Status colo
 
 ## Layout
 
-- `$crew-page-width` <standard (the whole window with 3rem margins from lg, up to 1600px with 6rem more each side from xxl) or narrow (3rem margins from lg, never wider than 1100px), and why; `_crew-rules.scss` sets the width from it, and a project never sets its own>.
+- `$crew-page-width` <standard (the whole window with 3rem margins from lg, up to 1600px with 6rem more each side from xxl) or narrow (3rem margins from lg, never wider than 1100px), and why; `_crew-layout.scss` sets the width from it, and a project never sets its own>.
 - <How sub-pages are tabs here: the tabs component, which pages.>
 
 ## Components

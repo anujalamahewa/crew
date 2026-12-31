@@ -132,15 +132,27 @@ test("check-repo keeps the page width in crew's rules", (t) => {
   // A project without crew's rules has its own theme.
   assert.equal(run(dir, "check-repo.mjs").status, 0);
 
-  write(dir, "src/styles/_crew-rules.scss", own);
+  write(dir, "src/styles/_crew-layout.scss", own);
   const bad = run(dir, "check-repo.mjs");
   assert.equal(bad.status, 1);
   assert.match(bad.output, /globals\.scss:2: sets the page's width/);
-  assert.ok(!bad.output.includes("_crew-rules.scss:2"), bad.output);
+  assert.ok(!bad.output.includes("_crew-layout.scss:2"), bad.output);
 
   write(dir, "src/app/globals.scss", ".container {\n  color: inherit;\n}\n");
   const fine = run(dir, "check-repo.mjs");
   assert.equal(fine.status, 0, fine.output);
+
+  // The space above and below a page is the same everywhere too.
+  const spaced = (classes) => PAGE.replace('"container"', `"${classes}"`);
+  write(dir, "src/app/page.tsx", spaced("container py-3 py-md-4"));
+  const space = run(dir, "check-repo.mjs");
+  assert.equal(space.status, 1);
+  assert.match(space.output, /page\.tsx:3: py-3 on a \.container; page-space/);
+  for (const classes of ["container page-space", "container px-3", "card py-3"])
+    write(dir, `src/app/${classes.replaceAll(" ", "-")}.tsx`, spaced(classes));
+  write(dir, "src/app/page.tsx", spaced("container page-space"));
+  const same = run(dir, "check-repo.mjs");
+  assert.equal(same.status, 0, same.output);
 });
 
 test("check-repo keeps motion's curves in crew's rules", (t) => {
@@ -675,12 +687,10 @@ test("site.mjs refuses to test a server it didn't start", async (t) => {
 test("check-repo keeps the footer centred, stacked on phones, without an arrow", (t) => {
   const dir = fixture(t, "check-repo.mjs");
   write(dir, "src/app/page.tsx", PAGE);
-  for (const file of ["site-footer.tsx", "site-footer.module.css"])
-    cpSync(
-      join(templates, "src", "components", "site-footer", file),
-      join(dir, "src", "components", "site-footer", file),
-      { recursive: true },
-    );
+  const starter = ["src", "components", "site-footer", "site-footer.tsx"];
+  cpSync(join(templates, ...starter), join(dir, ...starter), {
+    recursive: true,
+  });
   write(dir, "src/lib/site.ts", 'export const site = { name: "Site" };\n');
   execFileSync("git", ["add", "-A"], { cwd: dir });
   // crew's starter passes.
@@ -764,7 +774,6 @@ test("spacing: a page is compared with the other pages", async () => {
   assert.deepEqual(compareSpacing([at("home", 87), ...site]), [
     "home (/home): the title is 8px lower than on 3 other pages (87px from the top, not 79px)",
   ]);
-  assert.deepEqual(compareSpacing([at("home", 87), ...site], ["/home"]), []);
   // Two pages that disagree are still worth a look.
   assert.equal(compareSpacing([at("home", 87), at("games", 79)]).length, 1);
 
@@ -803,4 +812,69 @@ test("spacing: a page is compared with the other pages", async () => {
     compareSpacing([...site, at("rules", 79, { cards: null })]),
     [],
   );
+});
+
+test("spacing: an exception is one page's, for the rules it names", async () => {
+  const { excused } = await import("../templates/e2e/spacing.ts");
+  const exceptions = [
+    { route: "/map", rules: ["footer"], why: "It fills the screen" },
+    { route: "/play", rules: ["sides", "top"], why: "Its own start" },
+  ];
+  assert.deepEqual([...excused("/map", exceptions)], ["footer"]);
+  assert.deepEqual([...excused("/play", exceptions)], ["sides", "top"]);
+  assert.deepEqual([...excused("/play/history", exceptions)], []);
+});
+
+test("frame: every site's pages sit on the same edges", async () => {
+  const { frameLines, frameProblems, sidesAt } =
+    await import("../templates/e2e/frame.ts");
+  const sides = (screen, width = "standard", room = screen) =>
+    Object.values(sidesAt({ screen, room, width }));
+  // A phone, on its side, an iPad, on its side, a laptop and a desktop.
+  assert.deepEqual(sides(402), [12, 390]);
+  assert.deepEqual(sides(756), [120, 636]);
+  assert.deepEqual(sides(820), [62, 758]);
+  assert.deepEqual(sides(1180), [48, 1132]);
+  assert.deepEqual(sides(1536, "standard", 1521), [144, 1377]);
+  assert.deepEqual(sides(1920, "standard", 1905), [200.5, 1704.5]);
+  // narrow is the same until lg, then never over 1100px.
+  assert.deepEqual(sides(820, "narrow"), sides(820));
+  assert.deepEqual(sides(1920, "narrow", 1905), [450.5, 1454.5]);
+
+  const box = { x: 0, y: 0, w: 402, h: 61 };
+  const edge = (at, name = "h1") => ({ at, name, box });
+  const phone = {
+    screen: 402,
+    room: 402,
+    width: "standard",
+    header: { left: 12, right: 390, box },
+    footer: { left: 12, right: 390, box: { ...box, h: 91 } },
+    content: { left: edge(12), right: edge(390), top: edge(24) },
+    text: { size: 14, line: 22.4 },
+  };
+  const said = (more, skip) =>
+    frameProblems({ ...phone, ...more }, skip).map(({ what }) => what);
+  assert.deepEqual(said({}), []);
+  // The links on a row of their own; a pixel is rounding.
+  const rows = (h) => ({ header: { ...phone.header, box: { ...box, h } } });
+  assert.deepEqual(said(rows(105)), []);
+  assert.deepEqual(said(rows(62)), []);
+  assert.deepEqual(said(rows(55)), [
+    "the header is 55px tall, not 61px or 105px",
+  ]);
+
+  const wide = { content: { ...phone.content, left: edge(20, "p.lead") } };
+  assert.deepEqual(said(wide), [
+    "the content starts 8px inside the page's left edge (20px, not 12px): p.lead",
+  ]);
+  // Excused from that rule, but not from the others.
+  assert.deepEqual(said({ ...wide, ...rows(55) }, new Set(["sides"])), [
+    "the header is 55px tall, not 61px or 105px",
+  ]);
+  // A site that never took crew's layout is off, not skipped.
+  assert.match(said({ width: "" }).join(), /doesn't use crew's/);
+  assert.deepEqual(frameLines(phone), {
+    vertical: [12, 390],
+    horizontal: [61, 85],
+  });
 });

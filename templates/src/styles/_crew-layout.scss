@@ -1,0 +1,137 @@
+// crew's page frame, the same on every site: the page's width and side
+// margins, the space above and below its content, and the bars round it (the
+// header and the footer). _crew-rules.scss imports it; a site with a theme of
+// its own (anuja-lamahewa) imports only this file, right after Bootstrap.
+// Nothing here is set anywhere else: check-repo.mjs rejects another page width,
+// and the e2e tests measure every page against the same numbers
+// (e2e/frame.ts), so change the two together.
+// Shared baseline from crew's templates: don't edit per project.
+
+// standard or narrow, set in globals.scss before this file.
+$crew-page-width: standard !default;
+
+@if $crew-page-width != standard and $crew-page-width != narrow {
+  @error "$crew-page-width is standard or narrow, not #{$crew-page-width}";
+}
+
+:root {
+  // For the e2e tests: which of the two widths this site has.
+  --crew-page-width: #{$crew-page-width};
+  // From the header to the first thing on a page, and under the last.
+  --page-top: 1.5rem;
+  --page-bottom: 1.5rem;
+}
+
+@include media-breakpoint-up(md) {
+  :root {
+    --page-bottom: 3rem;
+  }
+}
+
+// On the page's own .container (often <main>), instead of pt-*, pb-* or py-*.
+// A page that opens with a full-width band (a hero with a background) gives
+// that band `padding-top: var(--page-top)`.
+.page-space {
+  padding-top: var(--page-top);
+  padding-bottom: var(--page-bottom);
+}
+
+// Desktop scrollbars take width: without this, the centred .container moved
+// sideways (by half the scrollbar) between short pages and ones that scroll,
+// so tabs and card borders jumped when switching tabs. Overlay scrollbars
+// (phones, iPad, macOS) ignore it.
+html {
+  scrollbar-gutter: stable;
+}
+
+// Landscape iPhones: the page reaches under the notch (viewport-fit=cover in
+// layout.tsx), so the gutters grow to keep content clear of it.
+.container {
+  padding-left: max(calc(var(--bs-gutter-x) * 0.5), env(safe-area-inset-left));
+  padding-right: max(
+    calc(var(--bs-gutter-x) * 0.5),
+    env(safe-area-inset-right)
+  );
+}
+
+// The page's width, one of two layouts ($crew-page-width; a project picks one,
+// never its own width). Phones and tablets are the same in both: Bootstrap's
+// widths. The header and footer use .container too, so they line up with the
+// page. --content-width is for what sits beside the page (a back-to-top
+// button); `100%` is the page width wherever it's used, the scrollbar left out.
+//
+// standard: from lg (992px) the whole window with 3rem margins, not a
+// 960-1200px column centred in empty space; from xxl (1400px) it grows with
+// the screen up to 1600px, leaving 6rem more on each side.
+// narrow: from lg the same 3rem margins, but never wider than 1100px, centred
+// (single-person, phone-first sites: one column of cards reads better there).
+@include media-breakpoint-up(lg) {
+  .container {
+    --bs-gutter-x: 6rem;
+    max-width: none;
+  }
+
+  @if $crew-page-width == narrow {
+    :root {
+      --content-width: min(1100px, 100%);
+    }
+
+    .container {
+      max-width: var(--content-width);
+    }
+  }
+}
+
+@if $crew-page-width == standard {
+  @include media-breakpoint-up(xxl) {
+    :root {
+      --content-width: min(1600px, 100% - 12rem);
+    }
+
+    .container {
+      max-width: var(--content-width);
+    }
+  }
+}
+
+// The header (a .navbar with py-2 and border-bottom) is 61px on every site: a
+// row tall enough to tap (44px), 8px above and below it, and the border. Where
+// the links take a row of their own on phones it's two rows, 105px. The name
+// holds the row open, so a header with no links or button is as tall.
+.navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-block: 0;
+}
+
+// The footer (<footer id="site-footer" class="bg-body border-top text-center
+// text-body-secondary"> with a .container in it): caption size, centred. From
+// md it's the header's twin, 61px for one line or two; on phones each part has
+// its own line, with room under the last for the iPhone's home bar.
+#site-footer {
+  padding-block: 1rem max(1rem, env(safe-area-inset-bottom));
+  font-size: 0.75rem;
+
+  .container {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+  }
+
+  // Tall enough to tap (24px or more), without making its line taller.
+  p a {
+    display: inline-block;
+    padding-block: 0.25rem;
+    margin-block: -0.25rem;
+  }
+
+  @include media-breakpoint-up(md) {
+    padding-block: 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+
+    .container {
+      min-height: 2.75rem;
+    }
+  }
+}

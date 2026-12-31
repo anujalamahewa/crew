@@ -11,10 +11,12 @@
 // never failing a test, so it can find them without opening every image.
 // `spacing` is where the title is and the gaps round it and between cards,
 // compared with the other pages' at the end of the run (e2e/spacing.ts), not
-// with this page's last one.
+// with this page's last one. `frame` is where the page's edges and bars are,
+// held against crew's own numbers (e2e/frame.ts).
 // Shared baseline from crew's templates: don't edit per project.
 
 import type { Page } from "@playwright/test";
+import { type Frame, frameOf } from "./frame";
 import { type Spacing, spacingOf } from "./spacing";
 
 /** A box in page coordinates (scroll included), in CSS pixels. */
@@ -30,6 +32,10 @@ export type Layout = {
   alignment?: string[];
   /** To compare across pages; null when no title is shown. */
   spacing?: Spacing | null;
+  /** A page's edges and bars (e2e/frame.ts); null for a popup. */
+  frame?: Frame | null;
+  /** What was wrong with it in its last run; empty: nothing. */
+  problems?: string[];
   /** The outline style the screenshot was taken with (e2e/screenshots.ts). */
   outlines?: number;
 };
@@ -45,14 +51,7 @@ export const TOLERANCE = 2;
  * page (the frame); the second moves with data, so it's left out of a data
  * screen's comparison.
  */
-const STABLE = [
-  "main",
-  "main > header",
-  "main h1",
-  "nav",
-  "footer",
-  "main > *",
-];
+const STABLE = ["main", "main header", "main h1", "nav", "footer", "main > *"];
 const LIST = [
   ".card",
   ".btn",
@@ -338,8 +337,11 @@ export async function alignmentOf(page: Page): Promise<string[]> {
   );
 }
 
-/** The layout a screenshot is compared with. */
-export async function layoutOf(page: Page, data = false): Promise<Layout> {
+/** The layout of a page scrolled to its top, or of the screen a popup is on. */
+export async function layoutOf(
+  page: Page,
+  { data = false, popup = false } = {},
+): Promise<Layout> {
   const boxes = await page.evaluate(
     ({ stable, list, limit }) => {
       const out: Record<
@@ -383,6 +385,7 @@ export async function layoutOf(page: Page, data = false): Promise<Layout> {
     data,
     alignment: await alignmentOf(page),
     spacing: await spacingOf(page),
+    frame: popup ? null : await frameOf(page),
   };
 }
 

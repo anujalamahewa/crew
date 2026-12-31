@@ -1,7 +1,9 @@
-// The alignment notes (alignmentOf in e2e/layout.ts) against small pages
-// with a known fault, and against layouts made that way on purpose that must
-// stay quiet. A run where every page has no notes means something only if
-// these pass: a fault here that stops being found is a rule that broke.
+// The checks that say how a page looks, against small pages with a known
+// fault, and against layouts made that way on purpose that must stay quiet: the
+// alignment notes (alignmentOf in e2e/layout.ts), the frame every site shares
+// (e2e/frame.ts) and the UI audit's card heights (scripts/ui/checks.ts). A run
+// where every page passes means something only if these do: a fault here that
+// stops being found is a rule that broke.
 // The pages are set in the browser (no server, no data), so each test takes
 // milliseconds, on every device: WebKit for the phones and iPads, Chromium
 // for the desktop. A page's spacing (spacingOf in e2e/spacing.ts), which the run
@@ -9,6 +11,8 @@
 // Shared baseline from crew's templates: don't edit per project.
 
 import { expect, type Page, test } from "@playwright/test";
+import { auditPage } from "../scripts/ui/checks";
+import { frameOf, frameProblems } from "./frame";
 import { alignmentOf } from "./layout";
 import { type Spacing, spacingOf } from "./spacing";
 
@@ -160,6 +164,17 @@ const SPACING: [string, string, Spacing | null][] = [
     `<main><header style="margin-bottom: 24px"><h1>Players</h1></header><div style="margin-top: -8px; padding-top: 8px"><div class="card">A</div></div></main>`,
     at(16, { below: 24 }),
   ],
+  [
+    "a panel that isn't a card, not the words in it",
+    `<main><header style="margin-bottom: 24px"><h1>Meetups</h1></header><div style="padding: 20px; border: 2px solid #888"><p>Saturday</p></div></main>`,
+    at(16, { below: 24 }),
+  ],
+  [
+    "cards apart from one in a panel above them",
+    `<main><h1>Exhibitions</h1><div style="padding: 8px; margin-bottom: 24px; background: #dde"><div class="card">Add one</div></div>
+    <div class="card" style="margin-bottom: 16px">A</div><div class="card">B</div></main>`,
+    at(16, { cards: 16 }),
+  ],
 ];
 
 test.describe("page spacing", () => {
@@ -168,4 +183,146 @@ test.describe("page spacing", () => {
       await page.setContent(`<!doctype html>${BASE}<body>${body}</body>`);
       expect(await spacingOf(page)).toEqual(spacing);
     });
+});
+
+/** A page in crew's frame (_crew-layout.scss, in short), with these parts. */
+const FRAMED = ({
+  body = "",
+  main = 'class="container" style="padding-top: 24px"',
+  nav = 'class="container"',
+  bar = "height: 61px",
+  foot = "height: 61px",
+}) => `<!doctype html><style>
+  :root { --crew-page-width: standard; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.6 sans-serif; background: #f3f4f6; }
+  .container { width: 100%; margin: 0 auto; padding: 0 12px; }
+  @media (min-width: 576px) { .container { max-width: 540px; } }
+  @media (min-width: 768px) { .container { max-width: 720px; } }
+  @media (min-width: 992px) { .container { max-width: none; padding: 0 48px; } }
+  @media (min-width: 1400px) { .container { max-width: min(1600px, 100% - 192px); } }
+  .card { background: #fff; border: 1px solid #ccc; }
+</style><nav class="navbar" style="${bar}"><div ${nav}>Site</div></nav>
+<main ${main}>${body}</main>
+<footer id="site-footer" style="${foot}"><div class="container">© Site</div></footer>`;
+
+const PAGE = "<h1>Bills</h1><p>What the page is for.</p>";
+
+/** Pages off the frame in one way, and what must be said of each. */
+const OFF_FRAME: [string, Parameters<typeof FRAMED>[0], RegExp][] = [
+  [
+    "a page indented inside its margins",
+    { body: `<div style="padding: 0 16px">${PAGE}</div>` },
+    /^the content starts 16px inside the page's left edge \(\d+px, not \d+px\): h1 "Bills"$/,
+  ],
+  [
+    "a column narrower than the page",
+    { body: `<div style="width: 60%; margin: 0 auto">${PAGE}</div>` },
+    /^the content ends \d+px inside the page's right edge/,
+  ],
+  [
+    "a card sticking out of the page",
+    { body: `${PAGE}<div class="card" style="margin-right: -8px">A</div>` },
+    /^the content ends 8px outside the page's right edge .*: div\.card "A"$/,
+  ],
+  [
+    "a title 8px lower",
+    { body: `<div style="padding-top: 8px">${PAGE}</div>` },
+    /^the space above the content is 32px, not 24px: h1 "Bills"$/,
+  ],
+  [
+    "a header off the page's edges",
+    { body: PAGE, nav: 'class="container" style="padding: 0 30px"' },
+    /^the header starts \d+px (inside|outside) the page's left edge/,
+  ],
+  [
+    "a shorter header",
+    { body: PAGE, bar: "height: 55px" },
+    /^the header is 55px tall, not 61px/,
+  ],
+  [
+    "bigger body text",
+    { body: `<style>body { font-size: 16px; }</style>${PAGE}` },
+    /^body text is 16px on 25\.6px lines, not 14px on 22\.4px$/,
+  ],
+  ["a blank page", {}, /^nothing shows in <main>$/],
+];
+
+/** Pages in the frame, whatever they're made of. */
+const IN_FRAME: [string, Parameters<typeof FRAMED>[0]][] = [
+  ["a title and a line", { body: PAGE }],
+  [
+    "a grid whose row sticks out by its gutters",
+    {
+      body: `${PAGE}<div style="display: flex; margin: 0 -12px"><div style="flex: 1; padding: 0 12px"><div class="card">A</div></div></div>`,
+    },
+  ],
+  [
+    "a toolbar in the page's own colour, wider than the page",
+    {
+      body: `${PAGE}<div style="margin: 0 -12px; padding: 0 12px; background: rgba(243, 244, 246, 0.85)"><p>Filters</p></div>`,
+    },
+  ],
+  [
+    "a quiet button whose words line up",
+    {
+      body: `<a href="/" style="display: inline-block; margin-left: -8px; padding: 0 8px">Back</a>${PAGE}`,
+    },
+  ],
+  [
+    "a hero across the window",
+    {
+      main: "",
+      body: `<section style="background: #dde; padding-top: 24px"><div class="container">${PAGE}</div></section>`,
+    },
+  ],
+];
+
+/** What's said of a framed page with these parts. */
+const problemsOn = async (page: Page, parts: Parameters<typeof FRAMED>[0]) => {
+  await page.setContent(FRAMED(parts));
+  return frameProblems(await frameOf(page)).map(({ what }) => what);
+};
+
+test.describe("page frame", () => {
+  for (const [name, parts, problem] of OFF_FRAME)
+    test(`finds ${name}`, async ({ page }) => {
+      expect(await problemsOn(page, parts)).toContainEqual(
+        expect.stringMatching(problem),
+      );
+    });
+  for (const [name, parts] of IN_FRAME)
+    test(`passes ${name}`, async ({ page }) => {
+      expect(await problemsOn(page, parts)).toEqual([]);
+    });
+});
+
+/** Four cards in two rows of a grid, each this tall. */
+const GRID = (...heights: number[]) =>
+  `<main><div style="display: grid; grid-template-columns: 100px 100px; align-items: start; gap: 16px">${heights
+    .map((height) => `<div class="card" style="height: ${height}px">A</div>`)
+    .join("")}</div></main>`;
+
+/** What the UI audit says of the card heights on a page. */
+const heightsOn = async (page: Page, body: string) => {
+  await page.setContent(`<!doctype html>${BASE}<body>${body}</body>`);
+  const { issues } = await auditPage(page, {
+    screen: "page",
+    route: "/",
+    device: "any",
+  });
+  return issues
+    .filter(({ category }) => category === "grid")
+    .map(({ what }) => what);
+};
+
+test.describe("card heights", () => {
+  test("finds a short card beside a tall one", async ({ page }) => {
+    expect(await heightsOn(page, GRID(90, 90, 90, 150))).toEqual([
+      "cards side by side are 90px to 150px tall; a row's cards should match",
+    ]);
+  });
+  test("leaves a second row taller than the first", async ({ page }) => {
+    expect(await heightsOn(page, GRID(90, 90, 150, 150))).toEqual([]);
+  });
 });

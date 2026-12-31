@@ -3,10 +3,12 @@
 // big enough to tap, images that load and are the shape their CSS asks for,
 // cards in a row of equal heights, and a popup that fits on the screen.
 // Each check returns a list of problems, empty when all is well, so a test
-// shows every problem at once.
+// shows every problem at once, and `marks`: where they are on the page, for
+// the picture of it (e2e/failures.ts).
 // Shared baseline from crew's templates: don't edit per project.
 
 import type { Locator, Page } from "@playwright/test";
+import type { Box } from "./layout";
 
 /**
  * A link's prefetch of a page's data (/family/__next.family.people.__PAGE__.txt).
@@ -78,7 +80,7 @@ export async function loadImages(page: Page) {
  */
 export async function imageProblems(
   page: Page,
-): Promise<{ problems: string[]; slow: string[] }> {
+): Promise<{ problems: string[]; slow: string[]; marks: Box[] }> {
   await page
     .waitForFunction(
       () =>
@@ -94,15 +96,26 @@ export async function imageProblems(
   return page.evaluate(() => {
     const problems: string[] = [];
     const slow: string[] = [];
+    const marks: { x: number; y: number; w: number; h: number }[] = [];
     for (const img of document.images) {
       if (img.getClientRects().length === 0 || img.naturalWidth > 0) continue;
       const src = img.currentSrc || img.src;
       if (img.complete) problems.push(`image broken: ${src}`);
       else if (new URL(src).origin === location.origin)
         problems.push(`image not loaded after 10 s: ${src}`);
-      else slow.push(src);
+      else {
+        slow.push(src);
+        continue;
+      }
+      const r = img.getBoundingClientRect();
+      marks.push({
+        x: r.x + window.scrollX,
+        y: r.y + window.scrollY,
+        w: r.width,
+        h: r.height,
+      });
     }
-    return { problems, slow };
+    return { problems, slow, marks };
   });
 }
 
@@ -116,12 +129,22 @@ export async function imageProblems(
 export async function layoutProblems(
   page: Page,
   within?: Locator,
-): Promise<{ problems: string[]; small: string[] }> {
+): Promise<{ problems: string[]; small: string[]; marks: Box[] }> {
   const scope = within ? await within.elementHandle() : null;
   return page.evaluate(
     ({ inside, tappable, min, aim }) => {
       const problems: string[] = [];
       const small: string[] = [];
+      const marks: { x: number; y: number; w: number; h: number }[] = [];
+      const mark = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        marks.push({
+          x: r.x + window.scrollX,
+          y: r.y + window.scrollY,
+          w: r.width,
+          h: r.height,
+        });
+      };
       const screen = document.documentElement.clientWidth;
       // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
       const describe = (el: Element) => {
@@ -172,6 +195,7 @@ export async function layoutProblems(
         const outer = wide.filter(
           (el) => !wide.some((o) => o !== el && o.contains(el)),
         );
+        for (const el of outer.slice(0, 3)) mark(el);
         problems.push(
           `scrolls sideways: ${document.documentElement.scrollWidth}px wide on a ${screen}px screen${outer
             .slice(0, 3)
@@ -208,11 +232,12 @@ export async function layoutProblems(
             Math.min(...rects.map((x) => x.top)),
         };
         const size = `${Math.round(r.width)}×${Math.round(r.height)}`;
-        if (r.width < min || r.height < min)
+        if (r.width < min || r.height < min) {
+          mark(first);
           problems.push(
             `too small to tap (${size}, under ${min}): ${describe(first)}`,
           );
-        else if (r.width < aim || r.height < aim)
+        } else if (r.width < aim || r.height < aim)
           small.push(`${size}: ${describe(first)}`);
       }
 
@@ -229,10 +254,12 @@ export async function layoutProblems(
         const want = w / (h || 1);
         const r = img.getBoundingClientRect();
         const drawn = r.width / r.height;
-        if (Math.abs(drawn / want - 1) > 0.05)
+        if (Math.abs(drawn / want - 1) > 0.05) {
+          mark(img);
           problems.push(
             `image not the shape its CSS asks for (${Math.round(r.width)}×${Math.round(r.height)}, aspect-ratio ${ratio}): ${img.currentSrc || img.src}`,
           );
+        }
       }
 
       // A grid of equal columns (the cards on a list page) where one card is
@@ -252,28 +279,28 @@ export async function layoutProblems(
         if (cols.length < 2) continue;
         const widths = cols.map((col) => col.getBoundingClientRect().width);
         if (Math.max(...widths) - Math.min(...widths) > 2) continue;
-        const rows = new Map<number, number[]>();
+        const rows = new Map<number, Element[]>();
         for (const col of cols) {
           const card = col.querySelector(".card");
           if (!card) continue;
           const top = Math.round(col.getBoundingClientRect().top);
-          rows.set(top, [
-            ...(rows.get(top) ?? []),
-            card.getBoundingClientRect().height,
-          ]);
+          rows.set(top, [...(rows.get(top) ?? []), card]);
         }
-        for (const heights of rows.values()) {
-          if (heights.length < 2) continue;
+        for (const cards of rows.values()) {
+          if (cards.length < 2) continue;
+          const heights = cards.map((el) => el.getBoundingClientRect().height);
           const tall = Math.max(...heights);
           const short = Math.min(...heights);
-          if (tall > short * 1.5)
+          if (tall > short * 1.5) {
+            for (const card of cards) mark(card);
             problems.push(
               `uneven cards in a row: ${Math.round(tall)}px beside ${Math.round(short)}px in ${describe(grid)}`,
             );
+          }
         }
       }
 
-      return { problems, small };
+      return { problems, small, marks };
     },
     { inside: scope, tappable: TAPPABLE, min: TAP_MIN, aim: TAP_AIM },
   );

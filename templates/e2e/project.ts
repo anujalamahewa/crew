@@ -11,7 +11,7 @@ import {
   PHONE,
   PHONE_LANDSCAPE,
 } from "./devices";
-import type { Popup, Server } from "./types";
+import type { FrameException, Popup, Server } from "./types";
 
 /** Port of the local test server (wrangler pages dev on out/). */
 export const PORT = 8790;
@@ -89,13 +89,13 @@ export const FLOW: string[] = [];
 export const DATA_SCREENS = new Set<string>([]);
 
 /**
- * Pages whose frame is expected to differ from the rest (a home page, a map,
- * a full-screen hero), for the UI audit's cross-page comparison and the spacing
- * the e2e run compares (title heights, gaps). Routes, by prefix: ["/", "/map"] also covers
- * "/map/place". A page listed here isn't compared at all, so leave [] for a
- * site where every page uses the standard frame.
+ * Pages that leave the frame every page shares on purpose (e2e/frame.ts: side
+ * margins, the space above the content, the header, the footer, body text; and
+ * "spacing", their title and gaps compared with the other pages'). Name only
+ * the rules the page breaks, and say why: the rest are still checked.
+ * e.g. [{ route: "/map", rules: ["footer"], why: "The map fills the screen" }]
  */
-export const FRAME_EXCEPTIONS: string[] = [];
+export const FRAME_EXCEPTIONS: FrameException[] = [];
 
 /** API calls that fail on purpose on a route, by route (the page shows the error). */
 export const EXPECTED_FAILURES: Record<string, string> = {};

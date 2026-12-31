@@ -30,6 +30,7 @@ import * as project from "../../e2e/project";
 import { SCREENS } from "../../e2e/routes";
 import { cutToScreenshotLimit } from "../../e2e/screenshots";
 import { sessionToken } from "../../e2e/server";
+import { excused } from "../../e2e/spacing";
 import {
   annotate,
   auditPage,
@@ -43,8 +44,6 @@ import {
 } from "./checks";
 
 const { BEFORE_SCREENSHOT, POPUPS, SIGN_IN_AS } = project;
-const FRAME_EXCEPTIONS: string[] =
-  (project as { FRAME_EXCEPTIONS?: string[] }).FRAME_EXCEPTIONS ?? [];
 const EXPECTED_FAILURES: Record<string, string> =
   (project as { EXPECTED_FAILURES?: Record<string, string> })
     .EXPECTED_FAILURES ?? {};
@@ -260,7 +259,12 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
     "Keyboard: the audit tabs through each page and reports missing focus rings; focus order, screen readers, forced colours and real devices still need a person.",
   );
 
-  const { deviations } = compareFrames(audits, FRAME_EXCEPTIONS);
+  // Pages that leave the shared frame on purpose aren't compared.
+  const { deviations } = compareFrames(
+    audits.filter(
+      ({ route }) => !excused(route, project.FRAME_EXCEPTIONS).size,
+    ),
+  );
   writeFileSync(
     join(out, "report.json"),
     `${JSON.stringify({ device, audits, deviations, notes }, null, 2)}\n`,

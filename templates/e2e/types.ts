@@ -37,3 +37,19 @@ export type Popup = {
   /** Opened signed out (a sign-in popup), even when SIGN_IN_AS is set. */
   signedOut?: boolean;
 };
+
+/**
+ * What e2e/frame.ts measures on every page: the content's side margins and the
+ * space above it, the header, the footer, the body text; and, compared with the
+ * site's other pages (e2e/spacing.ts), the title's height and the gaps.
+ */
+export type FrameRule =
+  "sides" | "top" | "header" | "footer" | "text" | "spacing";
+
+/** A page that breaks some of those rules on purpose, and why. */
+export type FrameException = {
+  /** That page only: "/map" isn't "/map/place". */
+  route: string;
+  rules: FrameRule[];
+  why: string;
+};

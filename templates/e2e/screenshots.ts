@@ -1,18 +1,19 @@
-// Keeps a screenshot the e2e tests just took (pages.spec.mts, popups.spec.mts),
-// and the page's element boxes beside it (e2e/layout.ts). Each run's image goes
-// to e2e-screenshots-latest/<device>/<name>.png first. It replaces the kept
-// e2e/screenshots/<device>/<name>.png (gitignored: the look of the last layout
-// change on this machine) when the layout changed: a new size, over 1% of
-// pixels (a data screenshot: over 10%, height ignored), or an element box that
-// moved by more than 2px, so small misalignments aren't hidden by the pixel
-// threshold. The kept pair it replaces moves to e2e-screenshots-previous/;
-// e2e-screenshots-diff/ shows the changed pixels in red and the box changes in
-// <name>.layout.json; both hold only what changed this run. The screenshots
-// agent compares them.
-// Every screenshot has its elements outlined, so misalignment shows: blue
+// What a run keeps of each page and popup: always its measurements, its
+// picture only when asked. The element boxes (e2e/layout.ts) go to
+// e2e-screenshots-latest/<device>/<name>.layout.json, and replace the kept
+// e2e/screenshots/<device>/<name>.layout.json (gitignored: the last layout
+// change on this machine) when a box moved by more than 2px; the ones they
+// replace move to e2e-screenshots-previous/, and e2e-screenshots-diff/ lists
+// what moved. Only a page that fails is drawn (e2e/failures.ts).
+// E2E_PICTURES=all also takes every page's picture, beside its measurements,
+// for a change numbers can't show (a colour, a missing icon): one replaces its
+// kept copy when it has a new size, over 1% of its pixels changed (a data
+// screenshot: over 10%, height ignored) or a box moved, with the changed pixels
+// in red in e2e-screenshots-diff/; e2e/flow.ts then merges each device's.
+// Every picture has its elements outlined, so misalignment shows: blue
 // around boxes, orange around controls (links, buttons, fields, tabs); text
 // and hidden elements have none. The outlines take no space, so the layout is
-// the page's own. OUTLINES numbers their style: a kept screenshot taken with
+// the page's own. OUTLINES numbers their style: a kept picture taken with
 // another (or none) is replaced on the next run, as a style change.
 // Shared baseline from crew's templates: don't edit per project.
 
@@ -27,8 +28,11 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
-import { compareScreenshots } from "./diff";
-import { compareLayouts, layoutOf, type Layout } from "./layout";
+import { type Change, compareScreenshots } from "./diff";
+import { compareLayouts, type Layout } from "./layout";
+
+/** Every page's picture, not only the failing ones'. */
+const ALL = process.env.E2E_PICTURES === "all";
 
 /**
  * The tallest screenshot a browser takes, in device pixels (32767), less a
@@ -83,7 +87,7 @@ const OUTLINE_CSS = `
  * Draws the outlines, as a constructed style sheet: a page's Content Security
  * Policy doesn't block one, as it can a <style> tag.
  */
-async function drawOutlines(page: Page) {
+export async function drawOutlines(page: Page) {
   await page.evaluate((css) => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css);
@@ -106,10 +110,15 @@ const writeLayout = (file: string, layout: Layout) => {
   writeFileSync(file, `${JSON.stringify(layout, null, 2)}\n`);
 };
 
-export async function keepScreenshot(
+/**
+ * Keeps a page's measurements (and with E2E_PICTURES=all its picture), and
+ * notes on the test what changed since the last layout change.
+ */
+export async function keepPage(
   page: Page,
   info: TestInfo,
   name: string,
+  layout: Layout,
   { fullPage = false, data = false } = {},
 ) {
   const file = join(info.project.name, `${name}.png`);
@@ -118,80 +127,72 @@ export async function keepScreenshot(
   const kept = join(info.project.testDir, "screenshots", file);
   const previous = join(root, "e2e-screenshots-previous", file);
   const diff = join(root, "e2e-screenshots-diff", file);
+  const note = (type: string, description: string) =>
+    info.annotations.push({ type, description });
 
-  mkdirSync(dirname(latest), { recursive: true });
-  // Before clipping the page for a too-tall screenshot: the boxes are of the
-  // page as it is, not of the clipping wrapper.
-  const layout: Layout = {
-    ...(await layoutOf(page, data)),
-    outlines: OUTLINES,
-  };
   const alignment = layout.alignment ?? [];
   if (alignment.length)
-    info.annotations.push({
-      type: "alignment",
-      description: `${alignment.length} note(s) in ${file.replace(/\.png$/, ".layout.json")}: ${alignment.slice(0, 2).join("; ")}`,
-    });
-  const latestLayout = layoutFile(latest);
-  const keptLayout = layoutFile(kept);
-  const previousLayout = layoutFile(previous);
-  const diffLayout = layoutFile(diff);
-  writeLayout(latestLayout, layout);
+    note(
+      "alignment",
+      `${alignment.length} note(s) in ${file.replace(/\.png$/, ".layout.json")}: ${alignment.slice(0, 2).join("; ")}`,
+    );
+  const now: Layout = ALL ? { ...layout, outlines: OUTLINES } : layout;
+  writeLayout(layoutFile(latest), now);
+  if (ALL) {
+    await drawOutlines(page);
+    if (fullPage) await cutToScreenshotLimit(page);
+    await page.screenshot({ path: latest, fullPage });
+  }
 
-  await drawOutlines(page);
-  if (fullPage) await cutToScreenshotLimit(page);
-  await page.screenshot({ path: latest, fullPage });
-
-  if (!existsSync(kept)) {
-    mkdirSync(dirname(kept), { recursive: true });
-    copyFileSync(latest, kept);
-    writeLayout(keptLayout, layout);
-    info.annotations.push({ type: "new", description: "first screenshot" });
+  const before = readLayout(layoutFile(kept));
+  if (!before || (ALL && !existsSync(kept))) {
+    writeLayout(layoutFile(kept), now);
+    if (ALL) copyFileSync(latest, kept);
+    note("new", ALL ? "first screenshot" : "first run");
     return;
   }
 
-  const image = compareScreenshots(kept, latest, data);
-  const before = readLayout(keptLayout);
-  const boxes = before
-    ? compareLayouts(before, layout)
-    : { changed: false, differences: [] as string[] };
-  // Taken with another outline style (or none): a new look, not a new layout.
-  const restyled = before?.outlines !== OUTLINES;
+  const boxes = compareLayouts(before, now);
+  const image: Change | null = ALL
+    ? compareScreenshots(kept, latest, data)
+    : null;
+  // Taken with another outline style, or not with these measurements: a new
+  // look, not a new layout.
+  const restyled = ALL && before.outlines !== OUTLINES;
   if (restyled)
     boxes.differences.unshift(
       "outlines: the screenshot style changed (not the layout); compare from the next run",
     );
-  const changed = image.changed || boxes.changed || restyled;
-  if (changed) {
-    for (const path of [previous, diff])
-      mkdirSync(dirname(path), { recursive: true });
-    image.writeDiff(diff);
-    writeLayout(previousLayout, before ?? layout);
-    mkdirSync(dirname(diffLayout), { recursive: true });
+  if (boxes.changed || image?.changed || restyled) {
+    writeLayout(layoutFile(previous), before);
+    mkdirSync(dirname(diff), { recursive: true });
     writeFileSync(
-      diffLayout,
+      layoutFile(diff),
       `${JSON.stringify({ data, differences: boxes.differences }, null, 2)}\n`,
     );
-    rmSync(previous, { force: true });
-    renameSync(kept, previous);
-    copyFileSync(latest, kept);
-    writeLayout(keptLayout, layout);
-    const why = [
-      image.changed ? image.summary : "",
-      boxes.changed
-        ? `${boxes.differences.length} box change(s): ${boxes.differences.slice(0, 3).join("; ")}`
-        : "",
-      restyled ? "new outline style" : "",
-    ]
-      .filter(Boolean)
-      .join("; ");
-    info.annotations.push({ type: "changed", description: why });
+    if (image) {
+      image.writeDiff(diff);
+      rmSync(previous, { force: true });
+      renameSync(kept, previous);
+      copyFileSync(latest, kept);
+    }
+    writeLayout(layoutFile(kept), now);
+    note(
+      "changed",
+      [
+        image?.changed ? image.summary : "",
+        boxes.changed
+          ? `${boxes.differences.length} box change(s): ${boxes.differences.slice(0, 3).join("; ")}`
+          : "",
+        restyled ? "new outline style" : "",
+      ]
+        .filter(Boolean)
+        .join("; "),
+    );
   } else if (info.retry === 0) {
-    // Data only: keep the kept pair. A retry leaves the folders as the first
+    // Data only: keep the kept one. A retry leaves the folders as the first
     // try left them (it may have just replaced this one).
-    rmSync(previous, { force: true });
-    rmSync(diff, { force: true });
-    rmSync(previousLayout, { force: true });
-    rmSync(diffLayout, { force: true });
+    for (const path of [previous, diff])
+      for (const old of [path, layoutFile(path)]) rmSync(old, { force: true });
   }
 }
