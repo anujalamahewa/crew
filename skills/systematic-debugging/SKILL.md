@@ -48,7 +48,7 @@ Use for ANY technical issue:
 - **Known symptoms:** the Debugging section of `crew:cloudflare` (error 1101, 404/405 on an API path, works in `next dev` but not on Pages, a D1 query that fails only remotely).
 - **Reproduce locally**, on a fresh `npm run db:pull` when it depends on data. Production is read-only: no writes and no debug deploys to find a bug.
 - **Diagnostic logs are temporary.** Never log a secret, token, cookie, email or full request body, and remove the logs before the change ships.
-- **No e2e or Playwright** to reproduce or verify unless the user asked for it in that request.
+- **No e2e or Playwright** to reproduce or verify unless the user asked for it in that request. The gate's frame check (`npm run frame:check`) is the exception.
 
 ## The Four Phases
 

@@ -1,5 +1,5 @@
 ---
-description: Audits the UI of one route (or the whole site) with rendered evidence - annotated screenshots, DOM metrics, contrast, focus and the cross-page frame - or walks through a task on a phone and counts the taps, then reports what is wrong and fixes it when asked.
+description: Audits the UI of one route (or the whole site) with rendered evidence - annotated screenshots, DOM metrics, contrast, focus, the shared frame and how the pages compare - or walks through a task on a phone and counts the taps, then reports what is wrong and fixes it when asked.
 argument-hint: [route, e.g. /offers, or a task, e.g. walk add a bill]
 allowed-tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write, Agent
 ---

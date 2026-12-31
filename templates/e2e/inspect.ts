@@ -5,7 +5,7 @@
 // that failed.
 // Shared baseline from crew's templates: don't edit per project.
 
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request, Response } from "@playwright/test";
 import {
   imageProblems,
   layoutProblems,
@@ -20,6 +20,84 @@ import { DATA_SCREENS, EXPECTED_FAILURES, FRAME_EXCEPTIONS } from "./project";
 import type { Screen } from "./routes";
 import { excused } from "./spacing";
 import type { Popup } from "./types";
+
+/** The page has all it asked for after this long without asking again, in ms. */
+const QUIET = 500;
+
+/**
+ * Follows what the page asks for. quiet() waits until every request has its
+ * answer and there's nothing new for a moment, or until `most` ms have passed.
+ * Playwright's own "networkidle" also waits for answers nobody reads: a link's
+ * prefetch that 404s (windowsPrefetch in e2e/checks.ts) never ends in Chromium,
+ * so every page there took the whole timeout.
+ */
+function watchNetwork(page: Page) {
+  const waiting = new Set<Request>();
+  let last = Date.now();
+  const asked = (request: Request) => {
+    waiting.add(request);
+    last = Date.now();
+  };
+  const ended = (request: Request) => {
+    waiting.delete(request);
+    last = Date.now();
+  };
+  const answered = (response: Response) => ended(response.request());
+  page.on("request", asked);
+  page.on("response", answered);
+  page.on("requestfailed", ended);
+  return {
+    quiet: async (most: number) => {
+      const until = Date.now() + most;
+      while (
+        Date.now() < until &&
+        (waiting.size > 0 || Date.now() - last < QUIET)
+      )
+        // oxlint-disable-next-line no-await-in-loop -- waits between looks
+        await page.waitForTimeout(50);
+    },
+    stop: () => {
+      page.off("request", asked);
+      page.off("response", answered);
+      page.off("requestfailed", ended);
+    },
+  };
+}
+
+/** Opens a screen and waits for what's on it: its data, its tab, its fonts. */
+export async function openScreen(page: Page, screen: Screen) {
+  const network = watchNetwork(page);
+  try {
+    await page.goto(screen.url, { waitUntil: "domcontentloaded" });
+    await network.quiet(15_000);
+    if (screen.tab) {
+      await page.getByRole("tab", { name: screen.tab }).click();
+      await network.quiet(10_000);
+    }
+    await page.evaluate(() => document.fonts.ready);
+  } finally {
+    network.stop();
+  }
+}
+
+/**
+ * Takes the page to its top, as a visitor first sees it, whatever it scrolled
+ * to itself (a calendar opening on this month). Then a moment, in ms, for what
+ * follows a scroll: a toolbar that was stuck lets go of its shadow and grows
+ * back.
+ */
+export async function atTop(page: Page, moment = 150) {
+  await page.evaluate(
+    (ms) =>
+      new Promise((done) => {
+        window.scrollTo(0, 0);
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => setTimeout(done, ms)),
+        );
+      }),
+    moment,
+  );
+}
 
 /** What was found on a page or popup. */
 export type Found = {
@@ -39,33 +117,12 @@ export async function inspectScreen(
   screen: Screen,
 ): Promise<Found> {
   const errors = watchErrors(page, EXPECTED_FAILURES[screen.route]);
-  await page.goto(screen.url, { waitUntil: "domcontentloaded" });
-  await page
-    .waitForLoadState("networkidle", { timeout: 15_000 })
-    .catch(() => undefined);
-  if (screen.tab) {
-    await page.getByRole("tab", { name: screen.tab }).click();
-    await page
-      .waitForLoadState("networkidle", { timeout: 10_000 })
-      .catch(() => undefined);
-  }
-  await page.evaluate(() => document.fonts.ready);
+  await openScreen(page, screen);
   await loadImages(page);
   const images = await imageProblems(page);
   const { problems, small, marks } = await layoutProblems(page);
 
-  // At the top, as a visitor first sees it, whatever the page scrolled to
-  // itself (a calendar opening on this month). A moment for what follows the
-  // scroll: a toolbar that was stuck lets go of its shadow and grows back.
-  await page.evaluate(
-    () =>
-      new Promise((done) => {
-        window.scrollTo(0, 0);
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => setTimeout(done, 150)),
-        );
-      }),
-  );
+  await atTop(page);
   const layout = await layoutOf(page, { data: DATA_SCREENS.has(screen.name) });
   const frame = layout.frame
     ? frameProblems(layout.frame, excused(screen.route, FRAME_EXCEPTIONS))

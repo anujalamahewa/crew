@@ -21,6 +21,8 @@ process.env.E2E_STARTED ??= String(Date.now());
 
 export default defineConfig({
   testDir: "e2e",
+  // The gate's own check (playwright.frame.config.ts): pages.spec.mts does it.
+  testIgnore: "frame.spec.mts",
   globalSetup: "./e2e/global-setup.mts",
   fullyParallel: true,
   // The first pages wait on a cold wrangler server (about 20 s each).

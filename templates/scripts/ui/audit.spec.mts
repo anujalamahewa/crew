@@ -1,9 +1,9 @@
 // The UI audit: every screen (and popup) in a real browser, measured for the
 // things a source review can't see - clipped text, contrast, overlapping
 // siblings, unequal columns, tiny buttons, keyboard focus, axe - and
-// screenshotted with each finding outlined and numbered. It also records the
-// page frame (content width, h1, description line, nav, grid, buttons) and
-// reports the pages that don't line up with the rest.
+// screenshotted with each finding outlined and numbered. A page that isn't in
+// the frame every site shares (e2e/frame.ts) is a finding too, and the titles,
+// gaps and grids of all the pages are compared with each other.
 //
 // It doesn't fail on findings: it writes e2e-ui/<device>/report.md and
 // report.json for crew:bootstrap to read. Run it after a build:
@@ -25,17 +25,18 @@ import {
   popupProblems,
   watchErrors,
 } from "../../e2e/checks";
+import { atTop, openScreen } from "../../e2e/inspect";
 import { closePopup, openPopup, popupApplies } from "../../e2e/popups";
 import * as project from "../../e2e/project";
 import { SCREENS } from "../../e2e/routes";
 import { cutToScreenshotLimit } from "../../e2e/screenshots";
 import { sessionToken } from "../../e2e/server";
-import { excused } from "../../e2e/spacing";
+import { excused, unmeasuredGaps } from "../../e2e/spacing";
 import {
   annotate,
   auditPage,
   axeAudit,
-  compareFrames,
+  comparePages,
   formatReport,
   keyboardIssues,
   unannotate,
@@ -43,7 +44,7 @@ import {
   type PageAudit,
 } from "./checks";
 
-const { BEFORE_SCREENSHOT, POPUPS, SIGN_IN_AS } = project;
+const { BEFORE_SCREENSHOT, FRAME_EXCEPTIONS, POPUPS, SIGN_IN_AS } = project;
 const EXPECTED_FAILURES: Record<string, string> =
   (project as { EXPECTED_FAILURES?: Record<string, string> })
     .EXPECTED_FAILURES ?? {};
@@ -99,20 +100,7 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
     errors.length = 0;
     const issues: Issue[] = [];
     try {
-      await page.goto(screen.url, {
-        waitUntil: "domcontentloaded",
-        timeout: 45_000,
-      });
-      await page
-        .waitForLoadState("networkidle", { timeout: 10_000 })
-        .catch(() => undefined);
-      if (screen.tab) {
-        await page.getByRole("tab", { name: screen.tab }).click();
-        await page
-          .waitForLoadState("networkidle", { timeout: 10_000 })
-          .catch(() => undefined);
-      }
-      await page.evaluate(() => document.fonts.ready);
+      await openScreen(page, screen);
       await loadImages(page);
       const images = await imageProblems(page);
       for (const problem of [...images.problems, ...images.slow])
@@ -138,6 +126,7 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
         );
       if (BEFORE_SCREENSHOT) await BEFORE_SCREENSHOT(page);
 
+      await atTop(page);
       const audit = await collect(screen.name, screen.route);
       audit.issues.push(...issues);
       const expected = EXPECTED_FAILURES[screen.route];
@@ -168,7 +157,7 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
         screen: screen.name,
         route: screen.route,
         device,
-        frame: null,
+        page: null,
         issues: [
           {
             category: "console",
@@ -237,7 +226,7 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
         screen: `popup-${popup.name}`,
         route: popup.route,
         device,
-        frame: null,
+        page: null,
         issues: [
           {
             category: "console",
@@ -259,11 +248,17 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
     "Keyboard: the audit tabs through each page and reports missing focus rings; focus order, screen readers, forced colours and real devices still need a person.",
   );
 
-  // Pages that leave the shared frame on purpose aren't compared.
-  const { deviations } = compareFrames(
-    audits.filter(
-      ({ route }) => !excused(route, project.FRAME_EXCEPTIONS).size,
-    ),
+  // A page spaced its own way on purpose isn't compared with the others.
+  const alike = audits.filter(
+    ({ route }) => !excused(route, FRAME_EXCEPTIONS).has("spacing"),
+  );
+  const deviations = comparePages(alike);
+  notes.push(
+    ...unmeasuredGaps(
+      alike.flatMap(({ screen, route, page: measured }) =>
+        measured ? [{ screen, route, spacing: measured.spacing }] : [],
+      ),
+    ).map((gap) => `The gap under the title wasn't compared: ${gap}.`),
   );
   writeFileSync(
     join(out, "report.json"),
@@ -276,7 +271,7 @@ test("UI audit", async ({ page, context, baseURL }, info) => {
 
   const count = audits.reduce((sum, audit) => sum + audit.issues.length, 0);
   console.log(
-    `UI audit (${device}): ${audits.length} screen(s), ${count} finding(s), ${deviations.length} frame deviation(s).`,
+    `UI audit (${device}): ${audits.length} screen(s), ${count} finding(s), ${deviations.length} difference(s) between pages.`,
   );
   console.log(`Report: ${join(out, "report.md")}`);
   info.annotations.push({

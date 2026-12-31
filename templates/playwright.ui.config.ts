@@ -49,6 +49,7 @@ export default defineConfig({
     reducedMotion: "reduce",
     serviceWorkers: "block",
     timezoneId: "Asia/Colombo",
+    navigationTimeout: 45_000,
   },
   projects: [...DEVICES, ...DARK],
 });

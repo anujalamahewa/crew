@@ -7,7 +7,8 @@
 // as that server doesn't know this run's E2E_SECRET.
 // After the run (passed or failed), the pages' spacing is compared with each
 // other's: a title at another height or a gap of another size is printed and
-// listed in e2e-screenshots-latest/spacing.json (e2e/spacing.ts). The pictures
+// listed in e2e-screenshots-latest/spacing.json, and the pages whose title gap
+// can't be compared are printed with why (e2e/spacing.ts). The pictures
 // of what failed are listed (e2e/failures.ts), and with E2E_PICTURES=all each
 // device's screenshots are merged into one image,
 // e2e-screenshots-latest/<device>.png (e2e/flow.ts). The UI audit shares this
@@ -28,7 +29,12 @@ import type { Layout } from "./layout";
 import { FRAME_EXCEPTIONS, PORT, SERVER, SIGN_IN_AS } from "./project";
 import { SCREENS } from "./routes";
 import { answers, startServer, stopServer } from "./server";
-import { compareSpacing, excused, type SpacedScreen } from "./spacing";
+import {
+  compareSpacing,
+  excused,
+  type SpacedScreen,
+  unmeasuredGaps,
+} from "./spacing";
 
 /** Merges the run's screenshots; a failure is reported, not thrown. */
 async function flowStrips(config: FullConfig, since: number) {
@@ -48,6 +54,8 @@ function pageSpacing(config: FullConfig, since: number) {
     const root = config.configFile ? dirname(config.configFile) : process.cwd();
     const latest = join(root, "e2e-screenshots-latest");
     const report: Record<string, string[]> = {};
+    /** What couldn't be compared, and on which devices. */
+    const unmeasured = new Map<string, string[]>();
     for (const { name: device } of config.projects) {
       const screens = SCREENS.flatMap(({ name, route }): SpacedScreen[] => {
         // Its title or gaps differ on purpose.
@@ -60,6 +68,8 @@ function pageSpacing(config: FullConfig, since: number) {
         return [{ screen: name, route, spacing: spacing ?? null }];
       });
       if (screens.length) report[device] = compareSpacing(screens);
+      for (const gap of unmeasuredGaps(screens))
+        unmeasured.set(gap, [...(unmeasured.get(gap) ?? []), device]);
     }
     if (!Object.keys(report).length) return;
     writeFileSync(
@@ -73,7 +83,16 @@ function pageSpacing(config: FullConfig, since: number) {
       console.warn(
         `Pages not spaced like the others (${found.length}):\n${found.join("\n")}`,
       );
-    else process.stdout.write("Spacing: the same on every page\n");
+    else
+      process.stdout.write(
+        "Spacing: the same on every page it could compare\n",
+      );
+    if (unmeasured.size)
+      process.stdout.write(
+        `The gap under the title wasn't compared:\n${[...unmeasured]
+          .map(([gap, devices]) => `  ${devices.join(", ")}: ${gap}\n`)
+          .join("")}`,
+      );
   } catch (err) {
     console.warn(`Couldn't compare the pages' spacing: ${err}`);
   }

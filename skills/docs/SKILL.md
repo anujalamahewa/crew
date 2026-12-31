@@ -30,7 +30,7 @@ It checks:
 
 - **A missing section:** add it with the project's real values. `Deployment` covers CI, the Pages project, secrets, migrations and the push policy; `Git workflow` the branch and the push rule; `Sign-in` who may sign in and what is admin-only. Use `crew:setup`'s section list.
 - **A stale command:** update `CLAUDE.md` (and `README.md` if it has one) to the script that exists. If the script was meant to exist, add it; don't leave a command in the gate that can't run.
-- **A gate that doesn't match:** the gate is one command that runs what CI runs, after a build. If CI runs a step the local gate doesn't, add it or say in `CLAUDE.md` why it's skipped. E2E stays out of the gate.
+- **A gate that doesn't match:** the gate is one command that runs what CI runs, after a build. If CI runs a step the local gate doesn't, add it or say in `CLAUDE.md` why it's skipped. The e2e tests and the UI audit stay out of the gate; the frame check (`npm run frame:check`) is in it.
 - **A port mismatch:** decide which is right. `package.json`'s dev script and `e2e/project.ts` share the project's port; `dev:api` and the Next proxy share the internal one. A new project takes a free port from crew's README table, then updates the Google client (owner task) and the table.
 - **A theme mismatch:** move a hex to `globals.scss` (or the shared `_crew-*.scss` if it's a shared value), add the `--app-*` token where it belongs, or correct `.claude/theme.md`. Keep the table and the code in the same change.
 - **An `own` file that's gone:** remove it from `.claude/crew-templates.json`, or restore the copy if the project still needs it. Don't list a file just to silence the drift hook.

@@ -57,8 +57,9 @@ jobs:
           restore-keys: |
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
-      # The same gate as locally: audit, format, type check, lint, build and
-      # smoke. Must pass before any push (CLAUDE.md).
+      # The same gate as locally: audit, format, type check, lint, build, smoke
+      # and the pages' frame, in the runner's own Chrome. Must pass before any
+      # push (CLAUDE.md).
       - name: Check
         run: npm run check
 

@@ -3,7 +3,8 @@
 // 1. Checks that the plugin is installed for this project; if it isn't, it
 //    tells the user and Claude how to install it.
 // 2. Checks the files copied from crew's templates (e2e/, playwright.config.ts,
-//    playwright.ui.config.ts, scripts/db/, scripts/repo/, scripts/seo/,
+//    playwright.frame.config.ts, playwright.ui.config.ts, scripts/db/,
+//    scripts/repo/, scripts/seo/,
 //    scripts/preview/, scripts/ui/, src/styles/, src/lib/sign-in/,
 //    src/lib/server/http.ts, src/lib/use-json.ts,
 //    src/components/sign-in-card/,
@@ -67,7 +68,7 @@ const isStarter = (file) =>
  * have all of them (so a template crew adds later is listed as missing).
  */
 const GROUPS = [
-  ["playwright.config.ts", "e2e/"],
+  ["playwright.config.ts", "playwright.frame.config.ts", "e2e/"],
   ["playwright.ui.config.ts", "scripts/ui/"],
   ["scripts/db/"],
   ["scripts/repo/"],

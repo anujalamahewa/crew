@@ -814,6 +814,39 @@ test("spacing: a page is compared with the other pages", async () => {
   );
 });
 
+test("spacing: a title gap that can't be compared is said, not passed", async () => {
+  const { compareSpacing, unmeasuredGaps } =
+    await import("../templates/e2e/spacing.ts");
+  const at = (screen, below, unmeasured = null) => ({
+    screen,
+    route: `/${screen}`,
+    spacing: {
+      top: 85,
+      centred: false,
+      above: null,
+      below,
+      unmeasured,
+      cards: null,
+    },
+  });
+  const panel = "the title is in a panel";
+  const screens = [
+    at("bills", 24),
+    at("offers", 24),
+    at("home", null, panel),
+    at("sign-in", null, panel),
+    at("empty", null, "nothing under the title"),
+    { screen: "map", route: "/map", spacing: null },
+  ];
+  assert.deepEqual(compareSpacing(screens), []);
+  assert.deepEqual(unmeasuredGaps(screens), [
+    "the title is in a panel: home, sign-in",
+    "nothing under the title: empty",
+    "no title on show: map",
+  ]);
+  assert.deepEqual(unmeasuredGaps(screens.slice(0, 2)), []);
+});
+
 test("spacing: an exception is one page's, for the rules it names", async () => {
   const { excused } = await import("../templates/e2e/spacing.ts");
   const exceptions = [

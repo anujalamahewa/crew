@@ -1,18 +1,26 @@
 // The UI audit's checks: what the page looks like, measured in the browser,
-// and the frame it shares with every other page. The audit spec
-// (audit.spec.mts) runs these on every screen, writes the annotated
-// screenshots and a report, and compares the frames across pages.
+// whether it sits in the frame every site shares (e2e/frame.ts, the e2e tests'
+// own check), and whether its title and grid match the other pages'. The audit
+// spec (audit.spec.mts) runs these on every screen, writes the annotated
+// screenshots and a report, and compares the pages.
 // A review by reading source can't see a clipped label, a 2.8:1 contrast
-// pair or a page that is 720px wide while every other page is 1232px; these
-// checks can. They are deliberately conservative: a finding says "look here",
-// not "this is wrong".
+// pair or a page indented 16px inside its margins; these checks can. They are
+// deliberately conservative: a finding says "look here", not "this is wrong".
 // Shared baseline from crew's templates: don't edit per project.
 
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ElementHandle, Locator, Page } from "@playwright/test";
-import { compareSpacing, type Spacing, spacingOf } from "../../e2e/spacing";
+import { type Frame, frameOf, frameProblems } from "../../e2e/frame";
+import type { Box } from "../../e2e/layout";
+import { FRAME_EXCEPTIONS } from "../../e2e/project";
+import {
+  compareSpacing,
+  excused,
+  type Spacing,
+  spacingOf,
+} from "../../e2e/spacing";
 
 export type Severity = "blocking" | "should-fix" | "decision" | "note";
 
@@ -34,21 +42,22 @@ export type Issue = {
   what: string;
   severity: Severity;
   selector?: string | undefined;
+  /** Where it is on the page, when no one element is what's wrong. */
+  box?: Box | undefined;
 };
 
-/** The structural measurements of a page, compared across the site. */
-export type Frame = {
+/** A page's measurements, compared across the site. */
+type Measured = {
+  /** Its margins, bars and body text, held against crew's own numbers. */
+  frame: Frame;
+  /** Where its title is, and its gaps; null without a title on show. */
+  spacing: Spacing | null;
   title: string;
   h1Text: string;
   h1FontSize: number;
   h1FontWeight: number;
   h1Top: number;
   subtitleFontSize: number;
-  navHeight: number;
-  firstSectionTop: number;
-  mainWidth: number;
-  mainLeft: number;
-  mainRight: number;
   bodyBg: string;
   gridColumns: number;
   gridCards: number;
@@ -64,9 +73,8 @@ export type PageAudit = {
   screen: string;
   route: string;
   device: string;
-  frame: Frame | null;
-  /** To compare across pages (a page only). */
-  spacing?: Spacing | null;
+  /** Null for a popup, and a page that couldn't be opened. */
+  page: Measured | null;
   issues: Issue[];
 };
 
@@ -78,9 +86,9 @@ const severityOfImpact = (impact: string | null | undefined): Severity =>
       : "decision";
 
 /**
- * Measures one page or popup: the frame (a page only), clipped text,
- * contrast, overlapping siblings, unequal card columns, tiny buttons, and the
- * browser's own layout problems (sideways scroll, tap targets, broken images).
+ * Measures one page or popup: clipped text, contrast, overlapping siblings,
+ * unequal card columns, tiny buttons, and for a page the frame it should sit in
+ * and what the other pages are compared on. Call it scrolled to the top.
  */
 export async function auditPage(
   page: Page,
@@ -423,7 +431,7 @@ export async function auditPage(
           "blocking",
         );
 
-      if (!isPage) return { issues, frame: null };
+      if (!isPage) return { issues, page: null };
 
       const main =
         (document.querySelector("main") as HTMLElement | null) ?? document.body;
@@ -434,15 +442,9 @@ export async function auditPage(
         header?.querySelector("p") ??
         h1?.parentElement?.querySelector("p") ??
         null;
-      const nav = document.querySelector("nav");
-      const first = [...main.children].find(
-        (el) =>
-          el !== header && shown(el) && el.getBoundingClientRect().height > 1,
-      );
-      const mainRect = main.getBoundingClientRect();
       const h1Style = h1 ? getComputedStyle(h1) : null;
       const h1Rect = h1?.getBoundingClientRect();
-      const frame = {
+      const measured = {
         title: document.title,
         h1Text: h1?.textContent?.replace(/\s+/g, " ").trim().slice(0, 80) ?? "",
         h1FontSize: h1Style ? Number.parseFloat(h1Style.fontSize) : 0,
@@ -453,13 +455,6 @@ export async function auditPage(
         subtitleFontSize: subtitle
           ? Number.parseFloat(getComputedStyle(subtitle).fontSize)
           : 0,
-        navHeight: nav ? Math.round(nav.getBoundingClientRect().height) : 0,
-        firstSectionTop: first
-          ? Math.round(first.getBoundingClientRect().top + window.scrollY)
-          : 0,
-        mainWidth: Math.round(mainRect.width),
-        mainLeft: Math.round(mainRect.left),
-        mainRight: Math.round(mainRect.right),
         bodyBg: getComputedStyle(document.body).backgroundColor,
         gridColumns,
         gridCards,
@@ -470,20 +465,34 @@ export async function auditPage(
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
       };
-      return { issues, frame };
+      return { issues, page: measured };
     },
     { handle: root },
   );
 
+  const issues = (result.issues as RawIssue[]).map((issue): Issue =>
+    Object.assign(issue, { screen }),
+  );
+  if (!result.page) return { screen, route, device, page: null, issues };
+  const frame = await frameOf(page);
+  issues.push(
+    ...frameProblems(frame, excused(route, FRAME_EXCEPTIONS)).map(
+      ({ what, box }): Issue => ({
+        category: "layout",
+        screen,
+        where: "page",
+        what,
+        severity: "should-fix",
+        box,
+      }),
+    ),
+  );
   return {
     screen,
     route,
     device,
-    frame: result.frame as Frame | null,
-    spacing: within ? null : await spacingOf(page),
-    issues: (result.issues as RawIssue[]).map((issue) =>
-      Object.assign(issue, { screen }),
-    ),
+    page: { ...result.page, frame, spacing: await spacingOf(page) },
+    issues,
   };
 }
 
@@ -676,41 +685,69 @@ export async function annotate(
 ): Promise<number> {
   return page.evaluate(
     ({ items, pinned }) => {
+      const RED = "#e11d48";
+      const HALO = "0 0 0 6px rgb(225 29 72 / 25%)";
       const painted = new Set<string>();
       let count = 0;
+      /** Puts something of the audit's own on the page, at this place in it. */
+      const place = (
+        tag: string,
+        x: number,
+        y: number,
+        style: Partial<CSSStyleDeclaration>,
+      ) => {
+        const el = document.createElement(tag);
+        el.dataset.crewUi = "1";
+        Object.assign(el.style, {
+          position: pinned ? "fixed" : "absolute",
+          left: `${pinned ? x - window.scrollX : x}px`,
+          top: `${pinned ? y - window.scrollY : y}px`,
+          zIndex: "2147483647",
+          pointerEvents: "none",
+          ...style,
+        });
+        document.body.appendChild(el);
+        return el;
+      };
+      const badge = (index: number, x: number, y: number) => {
+        place("span", x, y, {
+          padding: "1px 5px",
+          borderRadius: "999px",
+          background: RED,
+          color: "#fff",
+          font: "600 11px/1.6 system-ui, sans-serif",
+        }).textContent = String(index + 1);
+        count++;
+      };
       for (const [index, item] of items.entries()) {
-        if (!item.selector || painted.has(item.selector)) continue;
-        painted.add(item.selector);
+        const { box, selector = box && JSON.stringify(box) } = item;
+        if (!selector || painted.has(selector)) continue;
+        painted.add(selector);
+        if (box) {
+          place("div", box.x, box.y, {
+            boxSizing: "border-box",
+            width: `${box.w}px`,
+            height: `${box.h}px`,
+            border: `3px solid ${RED}`,
+            boxShadow: HALO,
+          });
+          badge(index, box.x, box.y);
+          continue;
+        }
         let elements: Element[];
         try {
-          elements = [...document.querySelectorAll(item.selector)];
+          elements = [...document.querySelectorAll(selector)];
         } catch {
           continue;
         }
         for (const el of elements.slice(0, 3)) {
           const html = el as HTMLElement;
           html.dataset.crewUiOutline = "1";
-          html.style.outline = "3px solid #e11d48";
+          html.style.outline = `3px solid ${RED}`;
           html.style.outlineOffset = "2px";
-          html.style.boxShadow = "0 0 0 6px rgb(225 29 72 / 25%)";
-          const rect = el.getBoundingClientRect();
-          const badge = document.createElement("span");
-          badge.dataset.crewUi = "1";
-          badge.textContent = String(index + 1);
-          Object.assign(badge.style, {
-            position: pinned ? "fixed" : "absolute",
-            left: `${pinned ? rect.left : rect.left + window.scrollX}px`,
-            top: `${pinned ? rect.top : rect.top + window.scrollY}px`,
-            zIndex: "2147483647",
-            padding: "1px 5px",
-            borderRadius: "999px",
-            background: "#e11d48",
-            color: "#fff",
-            font: "600 11px/1.6 system-ui, sans-serif",
-            pointerEvents: "none",
-          });
-          document.body.appendChild(badge);
-          count++;
+          html.style.boxShadow = HALO;
+          const { left, top } = el.getBoundingClientRect();
+          badge(index, left + window.scrollX, top + window.scrollY);
         }
       }
       return count;
@@ -735,15 +772,7 @@ export async function unannotate(page: Page) {
   });
 }
 
-const median = (values: number[]) => {
-  const sorted = values.filter(Number.isFinite).toSorted((a, b) => a - b);
-  if (!sorted.length) return 0;
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2
-    ? (sorted[middle] ?? 0)
-    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
-};
-
+/** The most common one: the first on a tie, 0 for none. */
 const mode = (values: number[]) => {
   const counts = new Map<number, number>();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
@@ -758,37 +787,27 @@ const mode = (values: number[]) => {
 };
 
 /**
- * Compares each page's frame with the site's median and reports the pages
- * that don't line up: the class of issue a review of one page can't see
- * ("the map is 720px wide while every other page is 1232px").
+ * The pages whose title, description, gaps or grid aren't like the others': the
+ * class of issue a review of one page can't see. Their margins and bars are in
+ * their own findings, held against crew's numbers.
  */
-export function compareFrames(audits: PageAudit[]): {
-  deviations: string[];
-  frames: PageAudit[];
-} {
-  const frames = audits.filter((audit) => audit.frame);
+export function comparePages(audits: PageAudit[]): string[] {
+  const pages = audits.flatMap(({ screen, route, page }) =>
+    page ? [{ screen, route, page }] : [],
+  );
   const deviations: string[] = [];
-  if (frames.length < 2) return { deviations, frames: audits };
+  if (pages.length < 2) return deviations;
 
-  const metrics = [
-    ["mainWidth", 8, "px wide"],
-    ["mainLeft", 8, "px from the left"],
-    ["mainRight", 8, "px from the right"],
-    ["h1FontSize", 1, "px h1"],
-    ["subtitleFontSize", 1, "px subtitle"],
-    ["navHeight", 4, "px nav"],
-    ["firstSectionTop", 16, "px to the first section"],
-  ] as const;
-
-  for (const [key, tolerance, label] of metrics) {
-    const values = frames.map((audit) => audit.frame?.[key] ?? 0);
-    const middle = median(values);
-    for (const audit of frames) {
-      const value = audit.frame?.[key] ?? 0;
-      if (value === 0) continue;
-      if (Math.abs(value - middle) > tolerance)
+  for (const [key, label] of [
+    ["h1FontSize", "px h1"],
+    ["subtitleFontSize", "px subtitle"],
+  ] as const) {
+    const usual = mode(pages.map(({ page }) => page[key]).filter(Boolean));
+    for (const { screen, route, page } of pages) {
+      const value = page[key];
+      if (value > 0 && Math.abs(value - usual) > 1)
         deviations.push(
-          `${audit.screen} (${audit.route}): ${value}${label} vs the site's ${Math.round(middle)}${label}`,
+          `${screen} (${route}): ${value}${label} vs the site's ${usual}${label}`,
         );
     }
   }
@@ -796,42 +815,38 @@ export function compareFrames(audits: PageAudit[]): {
   // A title at another height, or a gap of another size, than the rest have.
   deviations.push(
     ...compareSpacing(
-      frames.map(({ screen, route, spacing }) => ({
+      pages.map(({ screen, route, page }) => ({
         screen,
         route,
-        spacing: spacing ?? null,
+        spacing: page.spacing,
       })),
     ),
   );
 
   // A missing description line on a page whose peers have one.
-  const withSubtitle = frames.filter(
-    (audit) => (audit.frame?.subtitleFontSize ?? 0) > 0,
-  ).length;
-  if (withSubtitle >= Math.ceil(frames.length * 0.7))
-    for (const audit of frames) {
-      if ((audit.frame?.subtitleFontSize ?? 0) === 0)
-        deviations.push(
-          `${audit.screen} (${audit.route}): no description line under the h1; most pages have one`,
-        );
-    }
+  const bare = pages.filter(({ page }) => page.subtitleFontSize === 0);
+  if (pages.length - bare.length >= Math.ceil(pages.length * 0.7))
+    for (const { screen, route } of bare)
+      deviations.push(
+        `${screen} (${route}): no description line under the h1; most pages have one`,
+      );
 
   // A grid that uses fewer columns than the site's list pages.
-  const gridPages = frames.filter(
-    (audit) => (audit.frame?.gridCards ?? 0) >= 2,
-  );
-  const columns = mode(gridPages.map((audit) => audit.frame?.gridColumns ?? 0));
+  const grids = pages.filter(({ page }) => page.gridCards >= 2);
+  const columns = mode(grids.map(({ page }) => page.gridColumns));
   if (columns > 1)
-    for (const audit of gridPages) {
-      const value = audit.frame?.gridColumns ?? 0;
-      if (value !== columns)
+    for (const { screen, route, page } of grids)
+      if (page.gridColumns !== columns)
         deviations.push(
-          `${audit.screen} (${audit.route}): ${value} grid column(s) vs the site's ${columns}`,
+          `${screen} (${route}): ${page.gridColumns} grid column(s) vs the site's ${columns}`,
         );
-    }
 
-  return { deviations, frames: audits };
+  return deviations;
 }
+
+/** A size in the report's table. */
+const px = (size: number | undefined) =>
+  size === undefined ? "none" : `${Math.round(size)}px`;
 
 /** The report the bootstrap agent reads: findings, the frame table, caveats. */
 export function formatReport(
@@ -863,16 +878,23 @@ export function formatReport(
       );
     lines.push("");
   }
-  lines.push("## Frame", "");
+  // The content's edges and the space above it, the bars' heights, then the
+  // title and what's under it.
   lines.push(
-    "| Screen | Route | Width | h1 | Subtitle | Nav | First section | Grid | Buttons |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "## Frame",
+    "",
+    "| Screen | Route | Content | Above | Header | Footer | h1 | Subtitle | Under the title | Grid | Buttons |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   );
-  for (const audit of audits) {
-    const frame = audit.frame;
-    if (!frame) continue;
+  for (const { screen, route, page } of audits) {
+    if (!page) continue;
+    const { content, header, footer } = page.frame;
+    const { spacing } = page;
+    const under = spacing
+      ? (spacing.unmeasured ?? px(spacing.below ?? undefined))
+      : "no title on show";
     lines.push(
-      `| ${audit.screen} | ${audit.route} | ${frame.mainWidth}px at ${frame.mainLeft} | ${frame.h1FontSize}px at ${frame.h1Top} | ${frame.subtitleFontSize || "none"} | ${frame.navHeight}px | ${frame.firstSectionTop}px | ${frame.gridColumns}/${frame.gridCards} | ${frame.buttons} (min ${frame.minButtonHeight}px) |`,
+      `| ${screen} | ${route} | ${content ? `${px(content.left.at)} to ${px(content.right.at)}` : "none"} | ${px(content?.top.at)} | ${px(header?.box.h)} | ${px(footer?.box.h)} | ${page.h1FontSize}px at ${page.h1Top} | ${page.subtitleFontSize || "none"} | ${under} | ${page.gridColumns}/${page.gridCards} | ${page.buttons} (min ${page.minButtonHeight}px) |`,
     );
   }
   lines.push("");

@@ -45,7 +45,10 @@ export type Other = {
 };
 
 type Failure = {
+  /** The picture's file name. */
   name: string;
+  /** What it's headed, when "<name> on <device>" isn't what it shows. */
+  title?: string;
   problems: string[];
   marks?: Box[];
   /** The page's frame, for its lines; a popup has none. */
@@ -186,7 +189,7 @@ const escape = (text: string) =>
 function sheetHtml(
   bad: Shot,
   good: Shot | null,
-  { device, problems, marks = [], frame }: Failure & { device: string },
+  { title = "", problems, marks = [], frame }: Failure,
   y: number,
 ) {
   const lines = frame ? frameLines(frame) : { vertical: [], horizontal: [] };
@@ -212,8 +215,8 @@ function sheetHtml(
         : "";
     })
     .join("");
-  const figure = (shot: Shot, title: string, extra: string) =>
-    `<figure style="width:${shot.width}px"><figcaption>${title}</figcaption>` +
+  const figure = (shot: Shot, caption: string, extra: string) =>
+    `<figure style="width:${shot.width}px"><figcaption>${caption}</figcaption>` +
     `<div class="shot" style="height:${shot.height}px">` +
     `<img src="data:image/png;base64,${shot.png.toString("base64")}" alt="">` +
     `${drawn}${extra}</div></figure>`;
@@ -237,7 +240,7 @@ function sheetHtml(
     .before { right: 2px; left: auto; }
     .mark { box-sizing: border-box; border: 2px solid #e11d48; }
   </style></head><body>
-    <header><h1>${escape(bad.name)} on ${escape(device)}</h1><ul>${problems.map((problem) => `<li>${escape(problem)}</li>`).join("")}</ul></header>
+    <header><h1>${escape(title)}</h1><ul>${problems.map((problem) => `<li>${escape(problem)}</li>`).join("")}</ul></header>
     <div class="pair">
       ${figure(bad, `<span class="bad">Wrong:</span> ${escape(bad.name)}${y ? `, from ${y}px down` : ""}`, boxes)}
       ${good ? figure(good, `<span class="good">Nothing wrong:</span> ${escape(good.name)}`, "") : "<p>None of the others tried on this device had nothing wrong, so there's no good one to show.</p>"}
@@ -252,6 +255,7 @@ export async function pictureFailure(
   failure: Failure,
 ) {
   const { name, marks = [], popup = false } = failure;
+  const title = failure.title ?? `${name} on ${info.project.name}`;
   clearFailure(info, name);
   try {
     // Another page or two to open, and a sheet to draw.
@@ -279,7 +283,7 @@ export async function pictureFailure(
     try {
       const sheet = await browser.newPage({ deviceScaleFactor: 1 });
       await sheet.setContent(
-        sheetHtml(bad, good, { ...failure, device: info.project.name }, part.y),
+        sheetHtml(bad, good, { ...failure, title }, part.y),
       );
       const path = join(folder, `${name}.png`);
       await sheet.locator("body").screenshot({ path });

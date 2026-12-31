@@ -1,0 +1,232 @@
+// The one browser check in `npm run check` (`npm run frame:check`, with
+// playwright.frame.config.ts): every screen (e2e/routes.ts) sits in the frame
+// every site shares (e2e/frame.ts), so a page with other margins, bars or body
+// text never ships. Each is opened once, as SIGN_IN_AS, and resized to each of
+// the project's devices (DEVICES in e2e/project.ts), a few at a time in the
+// tabs of one browser: they share what they load, so it takes seconds. What's
+// off is drawn in e2e-failures/frame/ beside a page that isn't
+// (e2e/failures.ts), except on CI, where nobody would see it.
+// It checks only this, in Chromium: what else a page must pass, the popups and
+// the iPhone's and iPad's own browser are `npm run e2e`'s, which checks the
+// frame too and so leaves this file out.
+// Shared baseline from crew's templates: don't edit per project.
+
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import {
+  type BrowserContext,
+  type CDPSession,
+  type Page,
+  type PlaywrightTestOptions,
+  test,
+  type TestInfo,
+} from "@playwright/test";
+import { pictureFailure } from "./failures";
+import { type Frame, frameOf, type FrameProblem, frameProblems } from "./frame";
+import { atTop, openScreen } from "./inspect";
+import { DEVICES, FRAME_EXCEPTIONS, SIGN_IN_AS } from "./project";
+import { type Screen, SCREENS } from "./routes";
+import { sessionToken } from "./server";
+import { excused } from "./spacing";
+
+/** How many pages are open at once. */
+const TABS = 4;
+/** What a page gets to settle after a resize, in ms; while it's off, SETTLE. */
+const MOMENT = 50;
+const SETTLE = 3_000;
+/** The most pages drawn: one wrong everywhere (a header) shows in any of them. */
+const PICTURES = 5;
+
+type Size = { device: string; width: number; height: number; touch: boolean };
+
+/** Each device's screen, once (a dark device has its light one's). */
+const SIZES = DEVICES.flatMap(({ name = "", use }): Size[] => {
+  const { viewport, hasTouch }: Partial<PlaywrightTestOptions> = use ?? {};
+  return viewport
+    ? [{ device: name, ...viewport, touch: hasTouch ?? false }]
+    : [];
+}).filter(
+  ({ width, height }, i, all) =>
+    all.findIndex((s) => s.width === width && s.height === height) === i,
+);
+
+/** A browser tab, and Chromium's own controls for it. */
+type Tab = { page: Page; chrome: CDPSession };
+
+/** What's off the frame on a screen at one size. */
+type Off = { size: Size; frame: Frame; problems: FrameProblem[] };
+
+/**
+ * A tab that leaves out what Next fetches ahead for every link on show (a HEAD
+ * request and a small file each): the local server takes longer over those than
+ * over the page itself. Not with Playwright's route(), which turns the
+ * browser's cache off.
+ */
+async function openTab(context: BrowserContext): Promise<Tab> {
+  const page = await context.newPage();
+  const chrome = await context.newCDPSession(page);
+  chrome.on("Fetch.requestPaused", ({ requestId, request }) => {
+    const ahead = request.method === "HEAD" || request.url.includes("_rsc=");
+    const sent = ahead
+      ? chrome.send("Fetch.failRequest", { requestId, errorReason: "Aborted" })
+      : chrome.send("Fetch.continueRequest", { requestId });
+    sent.catch(() => undefined); // the tab has gone on to another page
+  });
+  await chrome.send("Fetch.enable", {
+    patterns: [{ urlPattern: "*", resourceType: "Fetch" }],
+  });
+  return { page, chrome };
+}
+
+/** Makes the tab this device's size, with its touch screen (or its mouse). */
+async function resize({ page, chrome }: Tab, size: Size) {
+  await page.setViewportSize({ width: size.width, height: size.height });
+  // Buttons are bigger for a finger: `@media (pointer: coarse)`.
+  await chrome.send("Emulation.setTouchEmulationEnabled", {
+    enabled: size.touch,
+    maxTouchPoints: size.touch ? 5 : 1,
+  });
+}
+
+/** What's off on the screen that's open, at this size, or null. */
+async function offAt(
+  tab: Tab,
+  { route }: Screen,
+  size: Size,
+): Promise<Off | null> {
+  await resize(tab, size);
+  const until = Date.now() + SETTLE;
+  for (;;) {
+    // oxlint-disable-next-line no-await-in-loop -- again while it's off
+    await atTop(tab.page, MOMENT);
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    const frame = await frameOf(tab.page);
+    const problems = frameProblems(frame, excused(route, FRAME_EXCEPTIONS));
+    if (!problems.length) return null;
+    if (Date.now() > until) return { size, frame, problems };
+  }
+}
+
+/** A screen, what's off at each size, and why it couldn't be measured. */
+type Result = { screen: Screen; off: Off[]; error?: string };
+
+async function measure(tab: Tab, screen: Screen): Promise<Result> {
+  const off: Off[] = [];
+  try {
+    await openScreen(tab.page, screen);
+    for (const size of SIZES) {
+      // oxlint-disable-next-line no-await-in-loop -- one page, resized
+      const found = await offAt(tab, screen, size);
+      if (found) off.push(found);
+    }
+    return { screen, off };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { screen, off, error: message.split("\n")[0] ?? "" };
+  }
+}
+
+/**
+ * What's wrong with a screen, a line for each thing: as it is at the first size
+ * it's off, then the others (off there too, by as much or not).
+ */
+function said({ screen, off, error }: Result): string[] {
+  const title = `${screen.url}${screen.tab ? ` (${screen.tab})` : ""}`;
+  const faults = new Map<string, { what: string; on: string[] }>();
+  for (const { size, problems } of off)
+    for (const { what } of problems) {
+      const kind = what.replace(/[\d.]+/g, "#");
+      const fault = faults.get(kind);
+      if (fault) fault.on.push(size.device);
+      else faults.set(kind, { what, on: [size.device] });
+    }
+  return [
+    ...[...faults.values()].map(
+      ({ what, on: [first, ...more] }) =>
+        `${title} on ${first}: ${what}${more.length ? `; also on ${more.join(", ")}` : ""}`,
+    ),
+    ...(error === undefined ? [] : [`${title}: couldn't be opened: ${error}`]),
+  ];
+}
+
+/** Draws a screen at the first size it's off, beside one of the good ones. */
+async function draw(
+  tab: Tab,
+  info: TestInfo,
+  { screen, off: [first] }: Result,
+  good: Screen[],
+) {
+  if (!first) return;
+  const { size, frame, problems } = first;
+  await openScreen(tab.page, screen);
+  await resize(tab, size);
+  await atTop(tab.page);
+  await pictureFailure(tab.page, info, {
+    name: `${screen.name}-${size.device}`,
+    title: `${screen.name} on ${size.device}`,
+    problems: problems.map(({ what }) => what),
+    marks: problems.flatMap(({ box }) => (box ? [box] : [])),
+    frame,
+    others: good.map((other) => ({
+      name: other.name,
+      open: async (page) => {
+        const chrome = await page.context().newCDPSession(page);
+        await openScreen(page, other);
+        await resize({ page, chrome }, size);
+        await atTop(page);
+        return []; // it passed a moment ago
+      },
+    })),
+  });
+}
+
+test("every page is in the frame", async ({ context, baseURL }, info) => {
+  const pictures = join(
+    info.project.testDir,
+    "..",
+    "e2e-failures",
+    info.project.name,
+  );
+  rmSync(pictures, { recursive: true, force: true });
+  if (SIGN_IN_AS)
+    await context.addCookies([
+      { name: "session", value: sessionToken(SIGN_IN_AS), url: baseURL ?? "" },
+    ]);
+
+  const queue = [...SCREENS];
+  const results: Result[] = [];
+  await Promise.all(
+    Array.from({ length: Math.min(TABS, queue.length) }, async () => {
+      const tab = await openTab(context);
+      for (let screen = queue.shift(); screen; screen = queue.shift())
+        // oxlint-disable-next-line no-await-in-loop -- one at a time in a tab
+        results.push(await measure(tab, screen));
+      await tab.page.close();
+    }),
+  );
+
+  const wrong = results.filter((result) => said(result).length);
+  if (!wrong.length) {
+    process.stdout.write(
+      `Frame: ${results.length} page(s) at ${SIZES.length} sizes, the same margins, bars and body text on each.\n`,
+    );
+    return;
+  }
+  if (!process.env.CI) {
+    const good = results
+      .filter((result) => !wrong.includes(result))
+      .map(({ screen }) => screen)
+      .filter(({ route }) => !excused(route, FRAME_EXCEPTIONS).size);
+    const tab = await openTab(context);
+    for (const result of wrong.slice(0, PICTURES))
+      // oxlint-disable-next-line no-await-in-loop -- one tab, a page at a time
+      await draw(tab, info, result, good);
+  }
+  throw new Error(
+    [
+      `${wrong.length} of ${results.length} page(s) aren't in the frame every site shares (src/styles/_crew-layout.scss):`,
+      ...wrong.flatMap(said).map((line) => `  ${line}`),
+      "One that differs on purpose goes in FRAME_EXCEPTIONS (e2e/project.ts), with why.",
+    ].join("\n"),
+  );
+});

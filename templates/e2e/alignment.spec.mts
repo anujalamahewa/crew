@@ -1,7 +1,8 @@
 // The checks that say how a page looks, against small pages with a known
 // fault, and against layouts made that way on purpose that must stay quiet: the
 // alignment notes (alignmentOf in e2e/layout.ts), the frame every site shares
-// (e2e/frame.ts) and the UI audit's card heights (scripts/ui/checks.ts). A run
+// (e2e/frame.ts), and the UI audit's card heights and its use of that frame
+// (scripts/ui/checks.ts). A run
 // where every page passes means something only if these do: a fault here that
 // stops being found is a rule that broke.
 // The pages are set in the browser (no server, no data), so each test takes
@@ -11,7 +12,7 @@
 // Shared baseline from crew's templates: don't edit per project.
 
 import { expect, type Page, test } from "@playwright/test";
-import { auditPage } from "../scripts/ui/checks";
+import { auditPage, type Issue } from "../scripts/ui/checks";
 import { frameOf, frameProblems } from "./frame";
 import { alignmentOf } from "./layout";
 import { type Spacing, spacingOf } from "./spacing";
@@ -115,6 +116,7 @@ const at = (top: number, more: Partial<Spacing> = {}): Spacing => ({
   centred: false,
   above: null,
   below: null,
+  unmeasured: more.below === undefined ? "nothing under the title" : null,
   cards: null,
   ...more,
 });
@@ -173,7 +175,22 @@ const SPACING: [string, string, Spacing | null][] = [
     "cards apart from one in a panel above them",
     `<main><h1>Exhibitions</h1><div style="padding: 8px; margin-bottom: 24px; background: #dde"><div class="card">Add one</div></div>
     <div class="card" style="margin-bottom: 16px">A</div><div class="card">B</div></main>`,
-    at(16, { cards: 16 }),
+    at(16, { below: 0, cards: 16 }),
+  ],
+  [
+    "the lines under a title with no <header> as part of it",
+    `<main><h1>Map</h1><p>Where she has been.</p><p>And where next.</p><div class="card" style="margin-top: 24px">A</div></main>`,
+    at(16, { below: 24 }),
+  ],
+  [
+    "a button under a title, not one of its lines",
+    `<main><h1>Home</h1><p>What it is.</p><p style="margin-top: 20px"><a href="/" style="display: block">Start</a></p></main>`,
+    at(16, { below: 20 }),
+  ],
+  [
+    "no gap under a title in a panel: it's spaced like what's in there",
+    `<main><div style="padding: 8px; background: #dde"><h1>Sign in</h1><p>With a link.</p><div class="card" style="margin-top: 12px">A</div></div></main>`,
+    at(24, { unmeasured: "the title is in a panel" }),
   ],
 ];
 
@@ -309,18 +326,34 @@ const GRID = (...heights: number[]) =>
     .map((height) => `<div class="card" style="height: ${height}px">A</div>`)
     .join("")}</div></main>`;
 
-/** What the UI audit says of the card heights on a page. */
-const heightsOn = async (page: Page, body: string) => {
-  await page.setContent(`<!doctype html>${BASE}<body>${body}</body>`);
+/** What the UI audit finds of this kind on a page. */
+const auditOn = async (page: Page, html: string, kind: Issue["category"]) => {
+  await page.setContent(html);
   const { issues } = await auditPage(page, {
     screen: "page",
-    route: "/",
+    route: "/a-page",
     device: "any",
   });
   return issues
-    .filter(({ category }) => category === "grid")
+    .filter(({ category }) => category === kind)
     .map(({ what }) => what);
 };
+
+test.describe("the UI audit's frame", () => {
+  test("finds a page indented inside its margins", async ({ page }) => {
+    const [, parts, problem] = OFF_FRAME[0] ?? ["", {}, /./];
+    expect(await auditOn(page, FRAMED(parts), "layout")).toContainEqual(
+      expect.stringMatching(problem),
+    );
+  });
+  test("passes one in the frame", async ({ page }) => {
+    expect(await auditOn(page, FRAMED({ body: PAGE }), "layout")).toEqual([]);
+  });
+});
+
+/** What the UI audit says of the card heights on a page. */
+const heightsOn = (page: Page, body: string) =>
+  auditOn(page, `<!doctype html>${BASE}<body>${body}</body>`, "grid");
 
 test.describe("card heights", () => {
   test("finds a short card beside a tall one", async ({ page }) => {

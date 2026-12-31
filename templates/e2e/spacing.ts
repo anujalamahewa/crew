@@ -24,8 +24,13 @@ export type Spacing = {
    * the title and shows nothing, which is the fault this looks for.
    */
   above: string | null;
-  /** From the bottom of the title's <header> to the first thing under it. */
+  /**
+   * From the bottom of the title, with the lines under it, to the next thing:
+   * its <header>, or the <h1> and the paragraphs right after it.
+   */
   below: number | null;
+  /** Why there's no such gap; null when there is. */
+  unmeasured: string | null;
   /** The usual gap between two cards, side by side or one above the other. */
   cards: number | null;
 };
@@ -137,35 +142,58 @@ export async function spacingOf(page: Page): Promise<Spacing | null> {
       return false;
     };
 
-    // The first thing under the title: a card or another panel, words or a
-    // picture. Not a wrapper, whose own edge can be somewhere else (a row's
-    // negative margin).
-    const header = h1.closest("header");
-    let below: number | null = null;
-    if (header) {
-      const { bottom } = header.getBoundingClientRect();
-      for (const el of main.querySelectorAll("*")) {
-        if (header.contains(el)) continue;
-        const words = [...el.childNodes].some(
-          (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
-        );
-        if (!words && !el.matches(`.card, ${media}, ${controls}`) && !boxed(el))
-          continue;
-        const gap = el.getBoundingClientRect().top - bottom;
-        if (gap < -1 || (below !== null && gap >= below)) continue;
-        if (shown(el) && !placed(el)) below = gap;
-      }
-    }
-
-    // Each card's gap to the next one beside it and the next one under it.
-    // Over 40px is another section, not a gap between cards, and a card in a
-    // panel is only compared with the others in it.
+    /** The panel it's in, or the page. */
     const panelOf = (el: Element) => {
       let panel = el.parentElement;
       while (panel && panel !== main && !boxed(panel))
         panel = panel.parentElement;
       return panel;
     };
+    /** Whether it has words of its own, not only in what's in it. */
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the browser: page.evaluate sends only this function
+    const worded = (el: Element) =>
+      [...el.childNodes].some(
+        (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+      );
+
+    // The title and the lines under it, together.
+    const titled: Element[] = [h1.closest("header") ?? h1];
+    if (titled[0] === h1)
+      for (
+        let next = h1.nextElementSibling;
+        next?.matches("p") && worded(next) && !boxed(next);
+        next = next.nextElementSibling
+      )
+        if (shown(next)) titled.push(next);
+
+    // The first thing under them: a card or another panel, words or a picture.
+    // Not a wrapper, whose own edge can be somewhere else (a row's negative
+    // margin). A title in a panel (a hero, one centred card) is spaced like
+    // what's in it, not like the other pages' titles.
+    let below: number | null = null;
+    let unmeasured: string | null = null;
+    if (panelOf(titled[0] ?? h1) === main) {
+      const bottom = Math.max(
+        ...titled.map((el) => el.getBoundingClientRect().bottom),
+      );
+      for (const el of main.querySelectorAll("*")) {
+        if (titled.some((part) => part.contains(el))) continue;
+        if (
+          !worded(el) &&
+          !el.matches(`.card, ${media}, ${controls}`) &&
+          !boxed(el)
+        )
+          continue;
+        const gap = el.getBoundingClientRect().top - bottom;
+        if (gap < -1 || (below !== null && gap >= below)) continue;
+        if (shown(el) && !placed(el)) below = gap;
+      }
+      if (below === null) unmeasured = "nothing under the title";
+    } else unmeasured = "the title is in a panel";
+
+    // Each card's gap to the next one beside it and the next one under it.
+    // Over 40px is another section, not a gap between cards, and a card in a
+    // panel is only compared with the others in it.
     const cards = [...main.querySelectorAll(".card")]
       .filter((el) => !el.parentElement?.closest(".card"))
       .filter((el) => shown(el) && !placed(el))
@@ -201,6 +229,7 @@ export async function spacingOf(page: Page): Promise<Spacing | null> {
       centred: getComputedStyle(h1).textAlign === "center",
       above: firstAbove(main),
       below: below === null ? null : Math.round(below),
+      unmeasured,
       cards: usual?.[0] ?? null,
     };
   });
@@ -288,4 +317,17 @@ export function compareSpacing(screens: SpacedScreen[]): string[] {
         `the gap between cards is ${value}px, not ${usual}px as on ${peers}`,
     ),
   ];
+}
+
+/**
+ * The screens whose gap under the title can't be compared, by why: said, so
+ * they aren't taken for ones that are right.
+ */
+export function unmeasuredGaps(screens: SpacedScreen[]): string[] {
+  const reasons = new Map<string, Set<string>>();
+  for (const { screen, spacing } of screens) {
+    const why = spacing ? spacing.unmeasured : "no title on show";
+    if (why) reasons.set(why, (reasons.get(why) ?? new Set()).add(screen));
+  }
+  return [...reasons].map(([why, names]) => `${why}: ${[...names].join(", ")}`);
 }
