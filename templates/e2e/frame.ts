@@ -282,9 +282,12 @@ export async function frameOf(page: Page): Promise<Frame> {
         );
         const band = box.w >= room - 1;
         const visible = drawn(style);
-        // A box that scrolls or clips sideways hides what's past its edges.
+        // What's past the edges of a row that scrolls (chips on a phone, to
+        // the screen's own edge) is meant to be: the row counts, not what's in
+        // it. So does a box that clips, unless it's a band.
+        const scrolls = /auto|scroll/.test(style.overflowX);
         const holds = visible || style.overflowX !== "visible";
-        if (!words && !el.matches(things) && (band || !holds)) {
+        if (!words && !el.matches(things) && !scrolls && (band || !holds)) {
           visit(el);
           continue;
         }

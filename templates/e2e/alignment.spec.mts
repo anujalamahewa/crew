@@ -264,6 +264,12 @@ const IN_FRAME: [string, Parameters<typeof FRAMED>[0]][] = [
     },
   ],
   [
+    "a row of chips that scrolls to the screen's edge",
+    {
+      body: `${PAGE}<div style="display: flex; gap: 8px; margin: 0 -12px; padding: 0 12px; overflow-x: auto">${'<a href="/" style="flex: 0 0 30%; border: 1px solid #888">A chip</a>'.repeat(9)}</div>`,
+    },
+  ],
+  [
     "a quiet button whose words line up",
     {
       body: `<a href="/" style="display: inline-block; margin-left: -8px; padding: 0 8px">Back</a>${PAGE}`,

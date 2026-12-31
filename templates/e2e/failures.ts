@@ -191,8 +191,10 @@ function sheetHtml(
 ) {
   const lines = frame ? frameLines(frame) : { vertical: [], horizontal: [] };
   const drawn = [
+    // Its number sits inside the page: left of the right-hand line.
     ...lines.vertical.map(
-      (x) => `<i class="v" style="left:${x}px"><b>${Math.round(x)}</b></i>`,
+      (x) =>
+        `<i class="v" style="left:${x}px"><b${x > bad.width / 2 ? ' class="before"' : ""}>${Math.round(x)}</b></i>`,
     ),
     ...lines.horizontal
       .filter((at) => at > y)
@@ -232,6 +234,7 @@ function sheetHtml(
     .v { top: 0; bottom: 0; width: 0; border-left: 1px solid #0a9f4b; }
     .h { left: 0; right: 0; height: 0; border-top: 1px solid #0a9f4b; }
     b { position: absolute; top: 2px; left: 2px; padding: 0 3px; font: 600 10px/14px system-ui, sans-serif; color: #fff; background: #0a9f4b; }
+    .before { right: 2px; left: auto; }
     .mark { box-sizing: border-box; border: 2px solid #e11d48; }
   </style></head><body>
     <header><h1>${escape(bad.name)} on ${escape(device)}</h1><ul>${problems.map((problem) => `<li>${escape(problem)}</li>`).join("")}</ul></header>

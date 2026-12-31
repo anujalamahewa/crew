@@ -55,8 +55,17 @@ export async function inspectScreen(
   const { problems, small, marks } = await layoutProblems(page);
 
   // At the top, as a visitor first sees it, whatever the page scrolled to
-  // itself (a calendar opening on this month).
-  await page.evaluate(() => window.scrollTo(0, 0));
+  // itself (a calendar opening on this month). A moment for what follows the
+  // scroll: a toolbar that was stuck lets go of its shadow and grows back.
+  await page.evaluate(
+    () =>
+      new Promise((done) => {
+        window.scrollTo(0, 0);
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => setTimeout(done, 150)),
+        );
+      }),
+  );
   const layout = await layoutOf(page, { data: DATA_SCREENS.has(screen.name) });
   const frame = layout.frame
     ? frameProblems(layout.frame, excused(screen.route, FRAME_EXCEPTIONS))
