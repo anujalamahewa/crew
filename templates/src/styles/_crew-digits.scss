@@ -1,0 +1,27 @@
+// .tabular-nums: numbers that line up in columns, and timers and counts that
+// don't shift as they change. Poppins has no equal-width digits, so
+// font-variant-numeric alone does nothing in it: here the digits come from
+// "Poppins Digits" (poppins-digits/, about 1 KB a weight, fetched only by a
+// page that shows one), Poppins' own with the same space for each. Every
+// other character, and the line's height, stays Poppins'.
+// _crew-rules.scss imports it; a site with a theme of its own
+// (anuja-lamahewa) imports it after Bootstrap.
+// Use the class, in markup. Only text in a font with equal-width digits of its
+// own (manishka's Lora) sets font-variant-numeric in a module instead.
+// Shared baseline from crew's templates: don't edit per project.
+
+@each $weight in (400, 600, 700) {
+  @font-face {
+    font-family: "Poppins Digits";
+    font-style: normal;
+    font-weight: $weight;
+    font-display: swap;
+    src: url("./poppins-digits/#{$weight}.woff2") format("woff2");
+    unicode-range: U+30-39;
+  }
+}
+
+.tabular-nums {
+  font-family: "Poppins Digits", var(--bs-font-sans-serif);
+  font-variant-numeric: tabular-nums;
+}

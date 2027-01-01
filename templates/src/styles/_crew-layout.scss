@@ -1,7 +1,8 @@
 // crew's page frame, the same on every site: the page's width and side
 // margins, the space above and below its content, and the bars round it (the
 // header and the footer). _crew-rules.scss imports it; a site with a theme of
-// its own (anuja-lamahewa) imports only this file, right after Bootstrap.
+// its own (anuja-lamahewa) imports only this file and _crew-digits.scss, right
+// after Bootstrap.
 // Nothing here is set anywhere else: check-repo.mjs rejects another page width,
 // and the e2e tests measure every page against the same numbers
 // (e2e/frame.ts), so change the two together.

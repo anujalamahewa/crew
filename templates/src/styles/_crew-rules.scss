@@ -1,10 +1,12 @@
 // crew's shared rules for what Bootstrap's variables can't express: the page's
-// frame (_crew-layout.scss), the font-size tokens, dark-mode shadows, press
-// and hover feedback, the soft buttons and touch-sized controls. Imported by
-// src/app/globals.scss right after Bootstrap, before the project's own rules.
+// frame (_crew-layout.scss), .tabular-nums (_crew-digits.scss), the font-size
+// tokens, dark-mode shadows, press and hover feedback, the soft buttons and
+// touch-sized controls. Imported by src/app/globals.scss right after
+// Bootstrap, before the project's own rules.
 // Shared baseline from crew's templates: don't edit per project.
 
 @import "crew-layout";
+@import "crew-digits";
 
 // The type scale for CSS Modules and inline styles, which can't read Sass
 // variables: font-size: var(--font-size-title-md). Built from the variables, so
@@ -304,11 +306,6 @@ h1,
   --bs-btn-active-color: var(--bs-emphasis-color);
   --bs-btn-active-border-color: transparent;
   --bs-btn-focus-shadow-rgb: var(--bs-secondary-rgb);
-}
-
-// Money, counts and timers line up in columns.
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
 }
 
 // A table that scrolls sideways keeps its .visually-hidden labels (absolute)

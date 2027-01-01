@@ -1,3 +1,4 @@
 githooks/* text eol=lf
 templates/** text eol=lf
+templates/**/*.woff2 binary
 skills/**/*.sh text eol=lf
