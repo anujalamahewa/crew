@@ -233,7 +233,7 @@ A project keeps who may sign in and what they may open: its callback decides whe
 For a small site whose only sign-in is its admins'. Copy only the files the project uses; the check-crew hook keeps each copy in step.
 
 - [`templates/src/components/sign-in-card/sign-in-card.tsx`](templates/src/components/sign-in-card/sign-in-card.tsx): `<SignInCard next="/admin" notAdminMessage="…">why</SignInCard>`, the Google sign-in card for `/admin`. It shows the callback's `?auth_error=` once (`not_admin` shows `notAdminMessage`, which has a plain default; anything else "didn't finish") and takes it out of the URL.
-- [`templates/src/lib/use-json.ts`](templates/src/lib/use-json.ts): `useJson<T>(url, { refreshMs })` returns `[load, change]`: loading, error or ready, refreshed on the interval and when the tab comes back (only while it's visible), keeping the shown data when a refresh fails. Needs `getJson()` and `errorText()` from the project's `src/lib/client.ts`.
+- [`templates/src/lib/use-json.ts`](templates/src/lib/use-json.ts): `useJson<T>(url, { refreshMs })` returns `[load, change]`: loading, error or ready, refreshed on the interval and when the tab comes back (only while it's visible), keeping the shown data when a refresh fails, and never letting an answer asked for before a change put the old data back. Needs `getJson()` and `errorText()` from the project's `src/lib/client.ts`.
 - [`templates/src/lib/server/http.ts`](templates/src/lib/server/http.ts): `json()` (never cached) and `readBody()` (the JSON body as an object, or null) for Pages Functions.
 
 ### Security headers, redirects and API middleware: starting points

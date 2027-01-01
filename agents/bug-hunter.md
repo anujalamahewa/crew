@@ -46,6 +46,7 @@ Write small scripts in `e2e-bugs/`, one per journey, and run them with the bug h
 // e2e-bugs/add-bill.spec.mjs
 import { test } from "@playwright/test";
 import { watchErrors } from "../e2e/checks";
+import { openScreen } from "../e2e/inspect";
 import { SIGN_IN_AS } from "../e2e/project";
 import { sessionToken } from "../e2e/server";
 
@@ -54,7 +55,7 @@ test("add a bill, twice by mistake", async ({ page, context, baseURL }) => {
     { name: "session", value: sessionToken(SIGN_IN_AS), url: baseURL },
   ]); // leave out to be a visitor
   const errors = watchErrors(page);
-  await page.goto("/expenses", { waitUntil: "networkidle" });
+  await openScreen(page, { url: "/expenses" }); // waits for its data
   // ... one step at a time, by role and label
   await page.getByRole("button", { name: "Save" }).dblclick();
   await page.screenshot({ path: "e2e-bugs/add-bill.png" });
@@ -69,6 +70,7 @@ npx playwright test -c playwright.bugs.config.ts add-bill --project=mobile
 - **Look before you act.** Take a screenshot at each new state and open it. Print what the page says (`page.locator("main").innerText()`) rather than guessing at it.
 - **One device first:** the phone (`--project=mobile`), as most visitors use one. Then the desktop for what's laid out differently, and the phone on its side for forms and sheets.
 - **Each run starts the server again,** about 20 seconds, so put several related checks in one script, each in its own `test`, so that one failing doesn't hide the rest.
+- **Never wait for `networkidle`,** in `goto` or `waitForLoadState`. In desktop Chromium it never comes on a page built on Windows (a link's prefetch that 404s never ends), so the script times out and the desktop goes untested. Open a page with `openScreen`; after a reload, Back or a click, wait for what the page then shows.
 - **Wait for a state, never for a time.** A bug that needs a `waitForTimeout` to show is usually your script's.
 - **The API too:** `context.request` with the same cookies. Send `headers: { origin: baseURL }` on a write, or the middleware rightly refuses it.
 - **Your own records:** create what you change and delete, named `Bug hunt ...`. Leave other rows as they are unless the journey can't be tried without them.
@@ -92,7 +94,7 @@ Choose what fits the journey; don't run down the list for its own sake.
 ## Proving a bug
 
 1. **See it twice,** the second time from a clean start: a new context, and only the steps you'll write down. Seen once and never again goes under **Risks**, with what you saw.
-2. **Rule yourself out:** the script's own timing, a selector that hit something else, a blank key, old data, a file only Windows builds differently.
+2. **Rule yourself out:** the script's own timing, a selector that hit something else, a blank key, old data, a file only Windows builds differently, the strip kept free for the desktop's scrollbar (the test browser hides the bar, so `scrollWidth` is 15px more than `clientWidth` on a page that fits).
 3. **Keep the proof:** `e2e-bugs/B1.spec.mjs`, the shortest script that shows it, ending in an `expect` that fails now and will pass once it's fixed; and `e2e-bugs/B1.png` when it can be seen.
 4. **Find the cause** in the code: the file, the line and why. If you can't, say which files you ruled out. Don't guess.
 5. **One cause, one bug,** however many pages it shows on: list them all in it.
