@@ -4,7 +4,8 @@
 // copy of production (npm run db:pull).
 // If something already answers on PORT, a public site (SIGN_IN_AS null) uses
 // it and leaves it running; a site with sign-in stops with an error instead,
-// as that server doesn't know this run's E2E_SECRET.
+// as that server doesn't know this run's E2E_SECRET. So does a bug hunt on any
+// site: that server has the project's real keys (e2e/keys.ts).
 // After the run (passed or failed), the pages' spacing is compared with each
 // other's: a title at another height, or cards another gap apart, is printed and
 // listed in e2e-screenshots-latest/spacing.json, and the pages with no gap under
@@ -129,6 +130,12 @@ export default async function globalSetup(config: FullConfig) {
         `Something is already serving ${url} (npm run dev, or an earlier ` +
           "test server?). Stop it: the tests sign in with a secret only the " +
           "server they start knows.",
+      );
+    if (process.env.E2E_NO_KEYS)
+      throw new Error(
+        `Something is already serving ${url} (npm run dev?). Stop it: a bug ` +
+          "hunt runs only on the server it starts, which has none of the " +
+          "project's real keys.",
       );
     console.warn(
       `Using the server already running on ${url}, left running afterwards. ` +

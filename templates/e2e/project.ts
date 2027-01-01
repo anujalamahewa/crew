@@ -52,6 +52,8 @@ export const BINDINGS: string[] = [];
  * test's, with fakes and test data), or null. It must sign sessions with
  * process.env.E2E_SECRET, and serve on PORT. Playwright loads this file as
  * CommonJS: load an ES module (.mjs) with `await import()` inside start().
+ * A bug hunt saves and sends things on it: fake every service that sends a
+ * message or costs money (e2e/server.ts's blanks the project's keys instead).
  */
 export const SERVER: Server | null = null;
 

@@ -39,3 +39,6 @@ out/
 
 # The UI audit's reports and annotated screenshots (npm run ui:audit).
 /e2e-ui/
+
+# A bug hunt's report, scripts and screenshots (crew:bug-hunter).
+/e2e-bugs/

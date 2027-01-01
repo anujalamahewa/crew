@@ -10,6 +10,7 @@ crew is a Claude Code plugin. Install it in a project and Claude gets a small te
 - **review** reads a change before it ships, reports what is wrong with a file and line, and never edits or runs the gate.
 - **screenshots** looks at the pages whose layout changed in the last Playwright run and says what changed, ignoring changes that are only data, then looks at every page as it is now for what looks wrong even when nothing changed.
 - **bootstrap** reviews UI from the rendered page, not the source alone: a Playwright audit of the built `out/` measures the DOM, contrasts colours, checks focus and axe, and compares each page's frame with the site's other pages, with an annotated screenshot per finding.
+- **bug-hunter** uses the running site like an exploratory tester when you ask for a bug hunt: real tasks, then the mistakes people make (double taps, Back, a lost connection, odd input, someone else's id), on local data with every outside service switched off. Each bug comes with steps, a picture, a script that repeats it and its cause.
 - **seo** knows the search, sharing and AI-search rules (metadata, canonicals, share cards, JSON-LD, sitemap, images, AI crawlers) and reviews or fixes pages against them, reading the built site the way a crawler does.
 - **performance** measures the built site (Core Web Vitals, bundle, fonts, images) before and after a change instead of guessing.
 
@@ -37,6 +38,7 @@ crew fixes that by keeping one copy in one repo:
 | `crew:review`      | agent | Read-only review of a change: logic, data, errors, API/security, UI states, tests and unintended changes.         |
 | `crew:screenshots` | agent | Reads the last Playwright run: the pictures of what failed, each beside a page with nothing wrong, the layouts that changed (ignoring data changes), and the pages not spaced like the others. |
 | `crew:bootstrap`   | agent | Renders the built site (screenshots, DOM metrics, contrast, focus, axe) and compares pages' frames; reports and fixes UI. |
+| `crew:bug-hunter`  | agent | Explores the built site in a browser for what breaks when it's used: forms, saves, navigation, dates, access. Reports proven bugs in `e2e-bugs/report.md`; only when asked, never fixes. |
 | `crew:seo`         | agent | Reviews pages against the seo rules by reading the built `out/`; fixes them when asked.                           |
 | `crew:api`         | agent | Builds, reviews and tests the Pages Functions API, its validation and its access map. For projects with `functions/`. |
 | `crew:database`    | agent | Manages D1 migrations, schema and data health; read-only on production. For projects with a D1 binding.           |
@@ -172,13 +174,19 @@ After a run with every page's picture (passed or failed), `e2e/flow.ts` merges e
 
 Settings: `e2e/project.ts` (port, devices, who to sign in as, the test server's bindings or a server of the project's own, queries and tabs that are screens of their own, the flow order for the merged image, live-data screens, pages that leave the shared frame on purpose, a check on each page before it's drawn, the popups). To set up a project:
 
-1. Copy `templates/e2e/*` to `e2e/`, `templates/playwright.config.ts`, `templates/playwright.frame.config.ts` and `templates/playwright.ui.config.ts` to the root, and `templates/scripts/ui/*` to `scripts/ui/`; fill in `e2e/project.ts`.
+1. Copy `templates/e2e/*` to `e2e/`, `templates/playwright.config.ts`, `templates/playwright.frame.config.ts`, `templates/playwright.bugs.config.ts` and `templates/playwright.ui.config.ts` to the root, and `templates/scripts/ui/*` to `scripts/ui/`; fill in `e2e/project.ts`.
 2. `npm install -D @playwright/test pixelmatch pngjs @types/pngjs`, then `npx playwright install webkit chromium`. Add `@axe-core/playwright` for the audit's accessibility pass (optional; it says so when missing).
-3. Scripts: `"e2e": "npm run db:pull && playwright test"`, `"e2e:mobile"` with the phone devices, `"ui:audit": "playwright test -c playwright.ui.config.ts"`, and `"frame:check": "playwright test -c playwright.frame.config.ts"`, last in `check`. Gitignore `/e2e-failures/`, `/e2e/screenshots/`, `/e2e-screenshots-latest/`, `/e2e-screenshots-previous/`, `/e2e-screenshots-diff/`, `/e2e-ui/`, `/test-results/`.
+3. Scripts: `"e2e": "npm run db:pull && playwright test"`, `"e2e:mobile"` with the phone devices, `"ui:audit": "playwright test -c playwright.ui.config.ts"`, and `"frame:check": "playwright test -c playwright.frame.config.ts"`, last in `check`. Gitignore `/e2e-failures/`, `/e2e/screenshots/`, `/e2e-screenshots-latest/`, `/e2e-screenshots-previous/`, `/e2e-screenshots-diff/`, `/e2e-ui/`, `/e2e-bugs/`, `/test-results/`.
 4. Add `e2e/` to knip's `entry` (`e2e/**/*.spec.mts`), `scripts/ui/` (`scripts/ui/**/*.spec.mts`) and `project`.
 5. `npm run build`, then `npm run e2e` and `npm run ui:audit`.
 
 It assumes a Next.js static export served by `wrangler pages dev` and a `session` cookie of `base64url({ email, exp })` plus its HMAC-SHA256 under `SESSION_SECRET` (`sessionToken()` in `e2e/server.ts`; a project's own `SERVER` must use `process.env.E2E_SECRET`). Popups are Bootstrap modals (`role="dialog"` or `"alertdialog"`, `.modal-content`) or native `<dialog>`s, each with a "Close" button; one can sit behind a tab (`tab`) or exist only on phones (`wide: null`).
+
+### Bug hunt: [`templates/playwright.bugs.config.ts`](templates/playwright.bugs.config.ts)
+
+What `crew:bug-hunter` drives the browser with. Ask for it in words ("hunt for bugs in the expenses calendar", "bug hunt the whole site"); it never runs otherwise, and isn't in the gate. It writes its own small scripts in `e2e-bugs/` (gitignored: they, the report and the pictures show the local database) and runs them with this config, on the e2e tests' server and devices: `npx playwright test -c playwright.bugs.config.ts B1 --project=mobile` repeats bug B1, and fails until it's fixed.
+
+A hunt presses Save and Send, and wrangler gives the local server every key in `.dev.vars`, so this config starts it with all of them blank (`E2E_NO_KEYS`, `e2e/keys.ts`): no email or Telegram message can reach anyone, and a server that's already running, which has the real keys, is refused. Those features then fail as "not set up", and the report lists them as not tested. A project with a `SERVER` of its own (playground's has fakes) decides for itself. What the hunt saves is local, and `npm run db:pull` puts the local database back.
 
 ### UI audit: [`templates/scripts/ui/`](templates/scripts/ui/) and [`templates/playwright.ui.config.ts`](templates/playwright.ui.config.ts)
 
@@ -240,7 +248,7 @@ Copy one when the project needs it; it isn't synced, because every project's ori
 
 - [`templates/.github/workflows/deploy.yml`](templates/.github/workflows/deploy.yml): `npm ci` on Node 24, the Next.js cache, `npm run check`, then `wrangler pages deploy out` on `main` only. Pull requests (Dependabot's) run the checks without the deploy; `permissions: contents: read`, one deploy at a time. Set the Pages project name and keep a project's own extra steps.
 - [`templates/.github/dependabot.yml`](templates/.github/dependabot.yml): monthly npm and GitHub Actions groups, a 7-day cooldown, majors in their own PR, Bootstrap pinned to 5.3.
-- [`templates/.gitignore`](templates/.gitignore): build output, `.env*`/`.dev.vars`, generated types, local database copies (`database/downloads/`, `database/seeds/`), the four screenshot folders, `e2e-ui/` and `preview/`.
+- [`templates/.gitignore`](templates/.gitignore): build output, `.env*`/`.dev.vars`, generated types, local database copies (`database/downloads/`, `database/seeds/`), the four screenshot folders, `e2e-ui/`, `e2e-bugs/` and `preview/`.
 
 ### Repo checks: [`templates/scripts/repo/`](templates/scripts/repo/)
 

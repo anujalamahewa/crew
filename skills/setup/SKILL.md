@@ -51,7 +51,7 @@ Every project gets one port in **8790–8796** from the crew README's "Local por
 
 ## 3. Copy the shared templates
 
-After the plugin is installed, `node .claude/hooks/check-crew.mjs --sync` copies the shared files (`e2e/`, `playwright.config.ts`, `playwright.frame.config.ts`, `playwright.ui.config.ts`, `scripts/db/`, `scripts/repo/`, `scripts/preview/`, `scripts/ui/`, `src/styles/`, `src/lib/sign-in/`, `src/lib/server/http.ts`, `src/lib/use-json.ts`, the components, the hook). Don't edit those copies: change crew and re-sync.
+After the plugin is installed, `node .claude/hooks/check-crew.mjs --sync` copies the shared files (`e2e/`, `playwright.config.ts`, `playwright.frame.config.ts`, `playwright.bugs.config.ts`, `playwright.ui.config.ts`, `scripts/db/`, `scripts/repo/`, `scripts/preview/`, `scripts/ui/`, `src/styles/`, `src/lib/sign-in/`, `src/lib/server/http.ts`, `src/lib/use-json.ts`, the components, the hook). Don't edit those copies: change crew and re-sync.
 
 Then fill the starters by hand (the hook never copies them):
 
@@ -103,7 +103,7 @@ Dependencies: Next 16, React 19, TypeScript, `bootstrap` `~5.3`, `motion`, `sass
 
 - `knip.jsonc`: `entry` includes `scripts/*/*.mjs`, `e2e/**/*.spec.mts`, `scripts/ui/**/*.spec.mts` and (when present) `src/lib/sign-in/*.ts` and `src/components/motion/presets.ts`; `project` covers `src/**/*.{ts,tsx,scss,sass}`, `scripts/**/*.mjs`, `e2e/**/*.{ts,mts}`, `scripts/ui/**/*.mts`; `ignoreDependencies` includes `wrangler` when `e2e/server.ts` runs it by path and `@axe-core/playwright` when it is optional; `ignoreExportsUsedInFile: true`. Add a worker folder's entry if the project has one.
 - `tsconfig.json`: strict, the `@/*` path, and `include` covers `src`, `e2e` types and `worker-configuration.d.ts` where a binding is used. A `tsconfig.scripts.json` for `.mjs` scripts when the main config doesn't check them.
-- `.gitignore`: the starter's lines (`.env*`, `.dev.vars`, `out/`, `.next`, `.wrangler`, generated types, `database/downloads/`, `database/seeds/`, `e2e-failures/` and the four screenshot folders, `preview/`, `e2e-ui/`). Keep a generated type file that the project commits on purpose out of the ignore.
+- `.gitignore`: the starter's lines (`.env*`, `.dev.vars`, `out/`, `.next`, `.wrangler`, generated types, `database/downloads/`, `database/seeds/`, `e2e-failures/` and the four screenshot folders, `preview/`, `e2e-ui/`, `e2e-bugs/`). Keep a generated type file that the project commits on purpose out of the ignore.
 - `next.config.ts`: `output: "export"` in production, the dev-only `/api` rewrite to `dev:api`, `images.unoptimized: true` (or a custom loader), and the Bootstrap 5.3 Sass deprecation allowances. Don't put `headers`, `redirects` or `rewrites` in the production config: a static export doesn't support them.
 
 ## 6. Write CLAUDE.md

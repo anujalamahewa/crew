@@ -8,6 +8,7 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { blankKeys } from "./keys";
 import { BINDINGS, PORT } from "./project";
 
 // The repo root: npm runs the tests there.
@@ -62,8 +63,13 @@ const withOutput = (message: string) =>
 export async function startServer() {
   if (!existsSync(join(root, "out", "index.html")))
     throw new Error("No out/ folder: run `npm run build` first.");
-  // These replace .dev.vars' values.
-  const bindings = [`SESSION_SECRET=${secret()}`, ...BINDINGS];
+  // These replace .dev.vars' values; of two for one name, the last counts. A
+  // bug hunt's server has none of the real keys (playwright.bugs.config.ts).
+  const bindings = [
+    ...(process.env.E2E_NO_KEYS ? blankKeys(root) : []),
+    `SESSION_SECRET=${secret()}`,
+    ...BINDINGS,
+  ];
   server = spawn(
     process.execPath,
     [
