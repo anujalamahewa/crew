@@ -213,6 +213,10 @@ The movement every site shares, described in the bootstrap skill's rule 11; CSS 
 - `src/components/count-up/count-up.tsx`: `<CountUp value={n} format={formatMoney} />`, a number that rolls to its new value once it's on screen; `suffix="+"` for "5,000+"; `initial={false}` starts at the value and only rolls when it changes.
 - `src/components/morph/morph.tsx`: `<Morph name="player-3">` round the same thing on two pages, which glides between them (React's `<ViewTransition>`; its CSS is in `_crew-rules.scss`).
 
+### Links within a page: [`templates/src/components/jump-link/`](templates/src/components/jump-link/)
+
+`<JumpLink to="content">Skip to content</JumpLink>` for the skip link and any other link to a part of the same page. A plain `<a href="#content">` leaves a history entry Next's router doesn't know, so after going on to another page Back changes the address and not the page. Copy it once; after that the hook keeps it in step.
+
 ### Page header: [`templates/src/components/page-header/`](templates/src/components/page-header/)
 
 The starter every normal page uses so pages line up: `<PageHeader title="Offers" subtitle="What's on this month" aside={<Link …>}>` renders the page's one `<h1>`, a short `text-body-secondary` description line and an optional action, then a slot for the project's tabs, on the full width of `.container`. `wrap` (default) drops the action under the title when there's no room; the row is tall enough for a button, so tabs with and without an action have the same header height. It's a starter, not a shared copy: copy both files once, adapt it to the project (a motion reveal, a different spacing) and add it under **Components** in `.claude/theme.md`; the check-crew hook never syncs or overwrites it.

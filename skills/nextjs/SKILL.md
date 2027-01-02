@@ -43,7 +43,7 @@ Everything that needs a request, a secret or a write is a Pages Function in `fun
 - Dynamic segments: `[slug]`, `[...slug]`, `[[...slug]]`. Under a static export, every path must be returned by `generateStaticParams()` (from the same data the page renders), and `dynamicParams` must stay false. A runtime-created item (a new exhibition) can't get a static page: use a query string and a client view, as `/exhibitions/gallery?slug=` does.
 - `next/link` for internal navigation (prefetch, client transitions), a plain `<a>` for another site or a download. `usePathname()`/`useRouter()` only in Client Components. A hash link to a section is an `<a href="#id">`.
 - Don't build a route that only redirects with `redirect()`; use `public/_redirects` for a permanent move, and a client-side guard only for UI, never access.
-- `notFound()` works at build time for a missing generated path; keep `app/not-found.tsx` useful and in the site's layout.
+- `notFound()` works at build time for a missing generated path; keep `app/not-found.tsx` useful and in the site's layout. Every site has one: without it, a wrong address shows Next's own page, painted plain white or black.
 
 ## Metadata and SEO
 

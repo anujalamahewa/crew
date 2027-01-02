@@ -11,6 +11,7 @@
 //    src/components/popup-panel/, src/components/sheet/,
 //    src/components/swipe/,
 //    src/components/count-up/, src/components/morph/,
+//    src/components/jump-link/,
 //    src/components/motion/presets.ts, this hook):
 //    any that differ from the installed plugin's copy, or are missing from a
 //    group the project uses, are listed for the user and Claude. A file the
