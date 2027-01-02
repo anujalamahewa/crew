@@ -118,12 +118,14 @@ Every project on my machine has its own port in 8790–8799, so they can all run
 | ---- | ----------------------------------------------------------------- | -------------------- |
 | 8790 | playground: `npm run dev`, smoke and e2e server                   | 8788                 |
 | 8791 | playground: the smoke test's fake Telegram, Resend and OpenAI     |                      |
-| 8792 | where-is-ashani: `npm run dev` and e2e server                     | 8781                 |
+| 8792 | unlisted site A: `npm run dev` and e2e server                     | 8781                 |
 | 8793 | anuja-lamahewa: `npm run dev`, smoke and e2e server on `out/`     | (no API)             |
-| 8794 | where-is-jess: `npm run dev` and e2e server on `out/`             | 8782                 |
-| 8795 | manishka-jayasundera: `npm run dev`, smoke and e2e server on `out/` | (no API)             |
+| 8794 | unlisted site B: `npm run dev` and e2e server on `out/`           | 8782                 |
+| 8795 | unlisted site C: `npm run dev`, smoke and e2e server on `out/`    | (no API)             |
 | 8796 | template (the starting point for a new site): `npm run dev`, smoke and e2e server on `out/`; also the spare, for exploring with an extra `wrangler pages dev` | (no API)             |
 | 8799 | games: `npm run dev`, smoke and e2e server on `out/` (its Imposter and Gloomhaven smoke tests use 8797 and 8798) | (same port)          |
+
+This repo is public, so a site about or for someone else is never named in this README: it's an "unlisted site", and its own `CLAUDE.md` gives its port.
 
 A project sets its port in `package.json` (`"dev": "next dev -H 127.0.0.1 -p <port>"`) and `e2e/project.ts` (`PORT`). `next dev` proxies `/api` to the project's own `wrangler pages dev` (`dev:api` in `package.json`, the proxy in `next.config.ts`); that port is only used inside the machine, so it isn't in Google's lists. A new project takes the spare port, and its URI goes into the Google client first.
 
@@ -236,9 +238,9 @@ The security-critical part of Google sign-in on Pages Functions, so a fix reache
 - `session.ts`: the `session` cookie (`base64url({ email, exp })` plus its HMAC-SHA256 under `SESSION_SECRET`, 30 days, `HttpOnly; Secure; SameSite=Lax`), `sessionEmail()` (signature and expiry only), and signing helpers for links.
 - `google.ts`: `startSignIn()` for `GET /api/auth/login?next=`, `finishSignIn()` for the callback (checks the OAuth state, swaps the code for the verified email, with a 15 s timeout), `safeNext()`, `siteOrigin()`, `sameOrigin()`, `redirect()`.
 
-A project keeps who may sign in and what they may open: its callback decides whether `finishSignIn()`'s email gets a session, and its own check runs on every request (playground: page access in D1; where-is-ashani: an admin list). Add `src/lib/sign-in/*.ts` to knip's `entry`, so the exports a project doesn't use aren't reported.
+A project keeps who may sign in and what they may open: its callback decides whether `finishSignIn()`'s email gets a session, and its own check runs on every request (playground: page access in D1; unlisted site A: an admin list). Add `src/lib/sign-in/*.ts` to knip's `entry`, so the exports a project doesn't use aren't reported.
 
-### Admin sign-in and API helpers (where-is-ashani, where-is-jess)
+### Admin sign-in and API helpers (unlisted sites A and B)
 
 For a small site whose only sign-in is its admins'. Copy only the files the project uses; the check-crew hook keeps each copy in step.
 
