@@ -1,0 +1,54 @@
+/* A row of no height between the page and the footer, which stays at the
+   bottom of the screen until the page ends. There the button rests across the
+   footer's top edge, in the gap between the page's last line (--page-bottom)
+   and the footer's first: --below is how far it reaches into the footer.
+   Shared baseline from crew's templates: don't edit per project. */
+.row {
+  --below: 1.25rem;
+
+  position: sticky;
+  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--below));
+  z-index: 1030;
+  height: 0;
+}
+
+/* From an iPad up the gap is above the footer's edge. */
+@media (min-width: 48em) {
+  .row {
+    --below: 0.25rem;
+  }
+}
+
+/* --floating-end: in the corner, or beside the page on a big desktop
+   (_crew-layout.scss). */
+.row .button {
+  position: absolute;
+  right: var(--floating-end);
+  bottom: calc(-1 * var(--below));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(1rem) scale(0.6);
+  transition:
+    opacity 0.2s ease-out,
+    visibility 0.2s,
+    transform var(--motion-base) var(--ease-spring);
+}
+
+.row .shown {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row .button {
+    transform: none;
+    transition: none;
+  }
+}

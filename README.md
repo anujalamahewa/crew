@@ -117,7 +117,7 @@ Every project on my machine has its own port in 8790–8799, so they can all run
 | Port | Project                                                           | `dev:api` (internal) |
 | ---- | ----------------------------------------------------------------- | -------------------- |
 | 8790 | playground: `npm run dev`, smoke and e2e server                   | 8788                 |
-| 8791 | playground: the smoke test's fake Telegram, Resend and weather    |                      |
+| 8791 | playground: the smoke test's fake Telegram, Resend and OpenAI     |                      |
 | 8792 | where-is-ashani: `npm run dev` and e2e server                     | 8781                 |
 | 8793 | anuja-lamahewa: `npm run dev`, smoke and e2e server on `out/`     | (no API)             |
 | 8794 | where-is-jess: `npm run dev` and e2e server on `out/`             | 8782                 |
@@ -216,6 +216,10 @@ The movement every site shares, described in the bootstrap skill's rule 11; CSS 
 ### Links within a page: [`templates/src/components/jump-link/`](templates/src/components/jump-link/)
 
 `<JumpLink to="content">Skip to content</JumpLink>` for the skip link and any other link to a part of the same page. A plain `<a href="#content">` leaves a history entry Next's router doesn't know, so after going on to another page Back changes the address and not the page. Copy it once; after that the hook keeps it in step.
+
+### Back to top: [`templates/src/components/back-to-top/`](templates/src/components/back-to-top/)
+
+`<BackToTop />`, between the page and the footer in the root layout: a 48px rounded square with a bold arrow, at the bottom right once a page has scrolled down 900px. It is a `btn-primary`, so it takes each site's own button colour and corners. It stays on screen, and where the page ends it rests on the footer's top edge, so it never covers the footer's words or the page's last line; on a big desktop it sits beside the page (`--floating-end` in `_crew-layout.scss`). Plain CSS, no Motion; a site without `_crew-rules.scss` sets `--motion-base` and `--ease-spring` itself. Copy it once; after that the hook keeps it in step.
 
 ### Page header: [`templates/src/components/page-header/`](templates/src/components/page-header/)
 

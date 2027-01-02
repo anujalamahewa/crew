@@ -100,6 +100,18 @@ html {
   }
 }
 
+// Where a button that floats over the page sits (<BackToTop>), from the window's
+// right edge: in the corner, and on a big desktop in the space beside the page.
+:root {
+  --floating-end: max(1rem, env(safe-area-inset-right));
+}
+
+@include media-breakpoint-up(xxl) {
+  :root {
+    --floating-end: calc((100% - var(--content-width)) / 2 - 4.5rem);
+  }
+}
+
 // The header (<nav id="site-header" class="navbar bg-body border-bottom py-2">
 // with a .container in it) is 61px on every site: a row tall enough to tap
 // (44px), 8px above and below it, and the border. Where the links take a row of
