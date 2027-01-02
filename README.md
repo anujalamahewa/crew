@@ -14,7 +14,7 @@ crew is a Claude Code plugin. Install it in a project and Claude gets a small te
 - **seo** knows the search, sharing and AI-search rules (metadata, canonicals, share cards, JSON-LD, sitemap, images, AI crawlers) and reviews or fixes pages against them, reading the built site the way a crawler does.
 - **performance** measures the built site (Core Web Vitals, bundle, fonts, images) before and after a change instead of guessing.
 
-Two commands wrap the common runs: `/crew:ui <route>` is the rendered UI audit, and `/crew:ship` is review → UI audit → gate → deploy check.
+Two commands wrap the common runs: `/crew:ui <route>` is the rendered UI audit, and `/crew:ship` is review → UI audit → gate → deploy check. For a whole site rather than a change, `/crew:site-audit` runs the lot: audit, safe fixes, ship, report. Add `report only` to change nothing, `all` for every site, and `full` for the browser runs too (e2e, the UI audit and a bug hunt).
 
 The skills hold the deeper knowledge the agents and Claude reach for: Cloudflare and Next.js, D1 and security, accessibility, testing and performance, setup and docs. The agents and the skills are generic. Each project keeps only what makes it different (its commands, colours, components and exceptions) in its own `CLAUDE.md` and `.claude/theme.md`.
 
@@ -58,6 +58,7 @@ crew fixes that by keeping one copy in one repo:
 | `crew:performance` | skill | Core Web Vitals, bundle, fonts, images/R2 pipeline and measuring before and after.                                |
 | `crew:setup`       | skill | Sets up a project: plugin, hook, templates, scripts, port, `CLAUDE.md`, theme and the gate.                       |
 | `crew:docs`        | skill | Checks `CLAUDE.md`, the gate and scripts, ports, theme values and owned templates against the code.               |
+| `crew:site-audit`  | skill | Audits a whole site, or all of them, when asked: hands each area to its agent, checks the wording, live site, links and Unicode itself, holds it to a best-practice checklist, fixes what's safe, ships and writes a report. |
 
 Built for Next.js (static export) + React + Bootstrap 5.3 from Sass + Motion, Cloudflare Pages Functions, D1 and R2, used mostly on phones.
 
